@@ -1,0 +1,32 @@
+<policymap>
+  <!-- Resource limits: prevent decompression bombs (max 40MP, max 8000x8000 side). -->
+  <policy domain="resource" name="memory" value="256MiB"/>
+  <policy domain="resource" name="map" value="512MiB"/>
+  <policy domain="resource" name="width" value="8000"/>
+  <policy domain="resource" name="height" value="8000"/>
+  <policy domain="resource" name="area" value="40MP"/>
+  <policy domain="resource" name="disk" value="512MiB"/>
+  <policy domain="resource" name="time" value="60"/>
+
+  <!-- Disallow remote delegates (no SSRF / URL fetch from image payloads). -->
+  <policy domain="delegate" rights="none" pattern="http://*"/>
+  <policy domain="delegate" rights="none" pattern="https://*"/>
+
+  <!-- Disallow dangerous/active formats: PDF, PostScript, SVG, MVG, MSL, text/labels. -->
+  <policy domain="coder" rights="none" pattern="PDF"/>
+  <policy domain="coder" rights="none" pattern="PS"/>
+  <policy domain="coder" rights="none" pattern="PS2"/>
+  <policy domain="coder" rights="none" pattern="PS3"/>
+  <policy domain="coder" rights="none" pattern="EPS"/>
+  <policy domain="coder" rights="none" pattern="XPS"/>
+  <policy domain="coder" rights="none" pattern="SVG"/>
+  <policy domain="coder" rights="none" pattern="MSVG"/>
+  <policy domain="coder" rights="none" pattern="MVG"/>
+  <policy domain="coder" rights="none" pattern="MSL"/>
+  <policy domain="coder" rights="none" pattern="TEXT"/>
+  <policy domain="coder" rights="none" pattern="LABEL"/>
+  <policy domain="coder" rights="none" pattern="URL"/>
+  <policy domain="coder" rights="none" pattern="HTTPS"/>
+  <policy domain="coder" rights="none" pattern="HTTP"/>
+  <policy domain="coder" rights="none" pattern="FTP"/>
+</policymap>

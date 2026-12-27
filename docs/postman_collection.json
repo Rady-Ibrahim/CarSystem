@@ -1,0 +1,1345 @@
+{
+  "info": {
+    "_postman_id": "c4a1f6b2-7c9e-4d3a-9b61-2f8e5a0d7c11",
+    "name": "CarSystem API v1",
+    "description": "Postman collection for the CarSystem used-car marketplace REST API (Phase 1).\n\nBase URL defaults to http://localhost:8088/api/v1. Run the requests in folder order for a guided flow: System -> Auth -> My Listings -> Listings / Engagement -> Notifications -> Events.\n\nNotes:\n- OTP login: the code is sent by SMS (SMS_DRIVER=log locally, check storage/logs/laravel.log or set OTP_LOG_CODES=true in .env). Set the `otp_code` collection variable to the received 6-digit code before running Verify OTP.\n- Dynamic IDs (governorate_id, brand_id, listing_id, image_id, ...) are captured automatically by the test scripts of the previous requests.\n- Error envelope: { \"error\": { code, message, internal_code, fields?, request_id, retry_after_seconds? } }.\n- Spare parts endpoints do not exist in Phase 1 (feature flag spare_parts_enabled is always false).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8088/api/v1", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "phone", "value": "01001234567", "type": "string" },
+    { "key": "otp_code", "value": "123456", "type": "string" },
+    { "key": "name", "value": "أحمد محمد", "type": "string" },
+    { "key": "device_token", "value": "fcm-token-demo", "type": "string" },
+    { "key": "governorate_id", "value": "1", "type": "string" },
+    { "key": "area_id", "value": "1", "type": "string" },
+    { "key": "brand_id", "value": "1", "type": "string" },
+    { "key": "model_id", "value": "1", "type": "string" },
+    { "key": "color_id", "value": "1", "type": "string" },
+    { "key": "body_type_id", "value": "1", "type": "string" },
+    { "key": "fuel_type_id", "value": "1", "type": "string" },
+    { "key": "transmission_id", "value": "1", "type": "string" },
+    { "key": "condition_id", "value": "1", "type": "string" },
+    { "key": "year", "value": "2023", "type": "string" },
+    { "key": "listing_id", "value": "", "type": "string" },
+    { "key": "content_version", "value": "1", "type": "string" },
+    { "key": "image_id", "value": "", "type": "string" },
+    { "key": "notification_id", "value": "", "type": "string" },
+    { "key": "device_id", "value": "", "type": "string" },
+    { "key": "user_id", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "System",
+      "description": "Health, configuration, and public lookup endpoints. No authentication required. Responses are ETag-aware (send If-None-Match to get 304).",
+      "item": [
+        {
+          "name": "Health check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('database is healthy', function () { pm.expect(pm.response.json().data.db).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "auth": { "type": "noauth" },
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": ["{{base_url}}"],
+              "path": ["health"]
+            },
+            "description": "Returns { data: { status: ok|degraded, db: boolean } }. 503 when DB is unavailable."
+          }
+        },
+        {
+          "name": "App config",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('has feature flags, limits, and support', function () {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d).to.have.property('feature_flags');",
+                  "  pm.expect(d).to.have.property('limits');",
+                  "  pm.expect(d).to.have.property('support');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "auth": { "type": "noauth" },
+            "url": {
+              "raw": "{{base_url}}/app/config",
+              "host": ["{{base_url}}"],
+              "path": ["app", "config"]
+            },
+            "description": "Feature flags (spare_parts_enabled=false), public limits, report reasons, supported MIME types, and support contacts. Supports If-None-Match with the ETag response header."
+          }
+        },
+        {
+          "name": "Governorates",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('27 governorates seeded', function () { pm.expect(pm.response.json().data.length).to.eql(27); });",
+                  "const first = pm.response.json().data[0];",
+                  "pm.collectionVariables.set('governorate_id', String(first.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json", "type": "text" },
+              { "key": "If-None-Match", "value": "", "type": "text", "disabled": true }
+            ],
+            "auth": { "type": "noauth" },
+            "url": {
+              "raw": "{{base_url}}/lookups/governorates",
+              "host": ["{{base_url}}"],
+              "path": ["lookups", "governorates"]
+            },
+            "description": "Lists active governorates sorted by sort_order. Captures the first governorate_id."
+          }
+        },
+        {
+          "name": "Areas of governorate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json().data;",
+                  "pm.test('has areas', function () { pm.expect(data.length).to.be.above(0); });",
+                  "pm.collectionVariables.set('area_id', String(data[0].id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "auth": { "type": "noauth" },
+            "url": {
+              "raw": "{{base_url}}/lookups/governorates/{{governorate_id}}/areas",
+              "host": ["{{base_url}}"],
+              "path": ["lookups", "governorates", "{{governorate_id}}", "areas"]
+            },
+            "description": "Lists active areas for a governorate. Captures the first area_id."
+          }
+        },
+        {
+          "name": "Brands",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json().data;",
+                  "pm.test('has brands', function () { pm.expect(data.length).to.be.above(0); });",
+                  "pm.collectionVariables.set('brand_id', String(data[0].id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "auth": { "type": "noauth" },
+            "url": {
+              "raw": "{{base_url}}/lookups/brands",
+              "host": ["{{base_url}}"],
+              "path": ["lookups", "brands"],
+              "query": [
+                { "key": "q", "value": "تويوتا", "disabled": true },
+                { "key": "popular", "value": "1", "disabled": true }
+              ]
+            },
+            "description": "Lists active brands. Optional query params: `q` (prefix match, max 100 chars) and `popular` (0|1). Captures the first brand_id."
+          }
+        },
+        {
+          "name": "Models of brand",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json().data;",
+                  "pm.test('has models', function () { pm.expect(data.length).to.be.above(0); });",
+                  "pm.collectionVariables.set('model_id', String(data[0].id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "auth": { "type": "noauth" },
+            "url": {
+              "raw": "{{base_url}}/lookups/brands/{{brand_id}}/models",
+              "host": ["{{base_url}}"],
+              "path": ["lookups", "brands", "{{brand_id}}", "models"],
+              "query": [
+                { "key": "year", "value": "{{year}}", "disabled": true }
+              ]
+            },
+            "description": "Lists active models for a brand. Optional `year` filter. Captures the first model_id."
+          }
+        },
+        {
+          "name": "Vehicle lookup options",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const d = pm.response.json().data;",
+                  "['colors', 'body_types', 'fuel_types', 'transmissions', 'listing_conditions'].forEach(function (k) { pm.expect(d[k]).to.be.an('array'); });",
+                  "pm.collectionVariables.set('color_id', String(d.colors[0].id));",
+                  "pm.collectionVariables.set('body_type_id', String(d.body_types[0].id));",
+                  "pm.collectionVariables.set('fuel_type_id', String(d.fuel_types[0].id));",
+                  "pm.collectionVariables.set('transmission_id', String(d.transmissions[0].id));",
+                  "pm.collectionVariables.set('condition_id', String(d.listing_conditions[0].id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "auth": { "type": "noauth" },
+            "url": {
+              "raw": "{{base_url}}/lookups/options",
+              "host": ["{{base_url}}"],
+              "path": ["lookups", "options"]
+            },
+            "description": "Returns colors, body_types, fuel_types, transmissions, listing_conditions, year_range, and price_range."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "description": "OTP login, profile, account deletion, and logout. Login returns a Sanctum bearer token stored in the `token` collection variable.",
+      "item": [
+        {
+          "name": "Request login OTP",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('otp sent', function () { pm.expect(pm.response.json().data.sent).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "auth": { "type": "noauth" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"purpose\": \"login\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/otp/request",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "otp", "request"]
+            },
+            "description": "Sends a 6-digit OTP (valid 5 minutes by default). Cooldown and hourly/daily limits apply; 429 OTP_RATE_LIMITED includes Retry-After. Locally the code is written to laravel.log when SMS_DRIVER=log."
+          }
+        },
+        {
+          "name": "Verify OTP",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const d = pm.response.json().data;",
+                  "pm.test('returns token and user', function () { pm.expect(d.token).to.be.a('string'); pm.expect(d.user.id).to.be.a('string'); });",
+                  "pm.collectionVariables.set('token', d.token);",
+                  "pm.collectionVariables.set('user_id', d.user.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "auth": { "type": "noauth" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"code\": \"{{otp_code}}\",\n  \"name\": \"{{name}}\",\n  \"device\": {\n    \"platform\": \"android\",\n    \"token\": \"{{device_token}}\",\n    \"app_version\": \"1.0.0\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/otp/verify",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "otp", "verify"]
+            },
+            "description": "Verifies the OTP, creates or reactivates the user, registers the device token if supplied, and returns { token, token_expires_at, user }."
+          }
+        },
+        {
+          "name": "Current user (me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('returns profile with counters', function () {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d).to.have.property('listings_count');",
+                  "  pm.expect(d).to.have.property('favourites_count');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/auth/me",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "me"]
+            },
+            "description": "Returns the authenticated user's profile with listings_count and favourites_count."
+          }
+        },
+        {
+          "name": "Update profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{name}}\",\n  \"push_enabled\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": ["{{base_url}}"],
+              "path": ["users", "me"]
+            },
+            "description": "Updates the display name and/or push notification preference."
+          }
+        },
+        {
+          "name": "Request account deletion OTP",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/auth/account/delete/request",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "account", "delete", "request"]
+            },
+            "description": "Sends a delete-account OTP to the registered phone. Rate limited."
+          }
+        },
+        {
+          "name": "Delete account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{otp_code}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/account",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "account"]
+            },
+            "description": "DESTRUCTIVE: permanently anonymizes the user (phone/name nulled), soft-deletes listings, revokes tokens, and deactivates devices. Use the OTP from the delete-account request, not the login OTP."
+          }
+        },
+        {
+          "name": "Logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"device_token\": \"{{device_token}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/logout",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "logout"]
+            },
+            "description": "Revokes the current Sanctum token and optionally deactivates the given device token."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Listings",
+      "description": "Public listings feed and detail. Browsing works without authentication; with a bearer token, `is_favourited` reflects the viewer.",
+      "item": [
+        {
+          "name": "Listings feed (guest)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('paginated envelope', function () {",
+                  "  pm.expect(body).to.have.property('data');",
+                  "  pm.expect(body).to.have.property('meta');",
+                  "  pm.expect(body).to.have.property('links');",
+                  "});",
+                  "if (body.data && body.data.length > 0) { pm.collectionVariables.set('listing_id', body.data[0].id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "auth": { "type": "noauth" },
+            "url": {
+              "raw": "{{base_url}}/listings?sort=newest&page=1&per_page=20",
+              "host": ["{{base_url}}"],
+              "path": ["listings"],
+              "query": [
+                { "key": "sort", "value": "newest", "description": "newest|price_asc|price_desc|year_desc|mileage_asc|relevance" },
+                { "key": "page", "value": "1" },
+                { "key": "per_page", "value": "20", "description": "1..50" },
+                { "key": "q", "value": "", "disabled": true, "description": "Full-text search (min 2 chars)" },
+                { "key": "governorate_id", "value": "{{governorate_id}}", "disabled": true },
+                { "key": "area_id", "value": "{{area_id}}", "disabled": true },
+                { "key": "brand_id", "value": "{{brand_id}}", "disabled": true },
+                { "key": "model_id", "value": "{{model_id}}", "disabled": true },
+                { "key": "year_from", "value": "2015", "disabled": true },
+                { "key": "year_to", "value": "2026", "disabled": true },
+                { "key": "price_from", "value": "100000", "disabled": true },
+                { "key": "price_to", "value": "900000", "disabled": true },
+                { "key": "mileage_max", "value": "100000", "disabled": true },
+                { "key": "color_id", "value": "{{color_id}}", "disabled": true },
+                { "key": "body_type_id", "value": "{{body_type_id}}", "disabled": true },
+                { "key": "fuel_type_id", "value": "{{fuel_type_id}}", "disabled": true },
+                { "key": "transmission_id", "value": "{{transmission_id}}", "disabled": true },
+                { "key": "condition_id", "value": "{{condition_id}}", "disabled": true }
+              ]
+            },
+            "description": "Returns only published, non-expired listings. Unknown query parameters are rejected with 422 VALIDATION_FAILED (fields.filter). Short `q` (<2 chars) returns 422 SEARCH_QUERY_TOO_SHORT. Captures the first listing_id when present."
+          }
+        },
+        {
+          "name": "Listings feed (authenticated)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/listings?sort=price_asc&page=1&per_page=20",
+              "host": ["{{base_url}}"],
+              "path": ["listings"],
+              "query": [
+                { "key": "sort", "value": "price_asc" },
+                { "key": "page", "value": "1" },
+                { "key": "per_page", "value": "20" }
+              ]
+            },
+            "description": "Same as the guest feed, but includes the bearer token so `is_favourited` reflects the authenticated viewer."
+          }
+        },
+        {
+          "name": "Listing detail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const d = pm.response.json().data;",
+                  "pm.test('has detail sections', function () {",
+                  "  ['description', 'images', 'specs', 'seller', 'views_count', 'favourites_count'].forEach(function (k) { pm.expect(d).to.have.property(k); });",
+                  "});",
+                  "pm.test('never exposes sensitive fields', function () {",
+                  "  pm.expect(d).to.not.have.property('plate_number');",
+                  "  pm.expect(d).to.not.have.property('vin');",
+                  "  pm.expect(d.seller).to.not.have.property('phone');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "auth": { "type": "noauth" },
+            "url": {
+              "raw": "{{base_url}}/listings/{{listing_id}}?source=postman",
+              "host": ["{{base_url}}"],
+              "path": ["listings", "{{listing_id}}"],
+              "query": [
+                { "key": "source", "value": "postman" }
+              ]
+            },
+            "description": "Public detail (title, price, spec refs, ready images, masked seller info). Counts one view per viewer per 24h. Never returns phone, plate, or VIN. Unpublished listings return 404 LISTING_NOT_FOUND."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Engagement",
+      "description": "Contact reveal, favourites, and reports. All require a bearer token.",
+      "item": [
+        {
+          "name": "Reveal seller contact",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('returns phone and quota', function () {",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.phone).to.be.a('string');",
+                  "  pm.expect(d).to.have.property('remaining_today');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/listings/{{listing_id}}/contact",
+              "host": ["{{base_url}}"],
+              "path": ["listings", "{{listing_id}}", "contact"]
+            },
+            "description": "Reveals the seller phone and WhatsApp URL. Decrements the viewer's daily quota (contact_reveal_daily_limit, default 30). The listing owner does not consume quota. Exhausted quota returns 429 CONTACT_RATE_LIMITED with Retry-After."
+          }
+        },
+        {
+          "name": "Add favourite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200 or 201', function () { pm.expect([200, 201]).to.include(pm.response.code); });",
+                  "pm.test('is favourited', function () { pm.expect(pm.response.json().data.is_favourited).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/listings/{{listing_id}}/favourite",
+              "host": ["{{base_url}}"],
+              "path": ["listings", "{{listing_id}}", "favourite"]
+            },
+            "description": "Idempotent: returns 201 when newly added, 200 when already favourited."
+          }
+        },
+        {
+          "name": "Remove favourite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/listings/{{listing_id}}/favourite",
+              "host": ["{{base_url}}"],
+              "path": ["listings", "{{listing_id}}", "favourite"]
+            },
+            "description": "Removes the listing from favourites and decrements the counter."
+          }
+        },
+        {
+          "name": "List favourites",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/favourites?page=1&per_page=20",
+              "host": ["{{base_url}}"],
+              "path": ["favourites"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "per_page", "value": "20" }
+              ]
+            },
+            "description": "Paginated listing cards ordered by newest favourite first."
+          }
+        },
+        {
+          "name": "Report listing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('report is open', function () { pm.expect(pm.response.json().data.status).to.eql('open'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason_code\": \"wrong_info\",\n  \"description\": \"البيانات غير مطابقة للواقع\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/listings/{{listing_id}}/reports",
+              "host": ["{{base_url}}"],
+              "path": ["listings", "{{listing_id}}", "reports"]
+            },
+            "description": "Reports a published listing. reason_code: fraud|sold|wrong_info|duplicate|prohibited|other. Duplicate report returns 409 REPORT_DUPLICATE. Daily limit returns 429 REPORT_RATE_LIMITED. Reaching report_auto_hide_threshold (default 3) auto-suspends the listing."
+          }
+        }
+      ]
+    },
+    {
+      "name": "My Listings",
+      "description": "Owner listing lifecycle and media. Requires a bearer token. Drafts can be created with partial data; completeness and images_min ready images are enforced on submit.",
+      "item": [
+        {
+          "name": "List my listings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/my/listings?page=1&per_page=20",
+              "host": ["{{base_url}}"],
+              "path": ["my", "listings"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "per_page", "value": "20" },
+                { "key": "status", "value": "pending", "disabled": true, "description": "draft|pending|rejected|published|suspended|sold|expired|deleted" }
+              ]
+            },
+            "description": "Paginated owner listings. Optional status filter; when omitted all non-deleted listings are returned."
+          }
+        },
+        {
+          "name": "Create draft listing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', function () { pm.response.to.have.status(201); });",
+                  "const d = pm.response.json().data;",
+                  "pm.test('created as draft', function () { pm.expect(d.status).to.eql('draft'); });",
+                  "pm.test('plate is masked', function () { pm.expect(d.plate_masked).to.eql('•••• 1234'); });",
+                  "pm.collectionVariables.set('listing_id', d.id);",
+                  "pm.collectionVariables.set('content_version', String(d.content_version));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"car\",\n  \"brand_id\": {{brand_id}},\n  \"model_id\": {{model_id}},\n  \"governorate_id\": {{governorate_id}},\n  \"area_id\": {{area_id}},\n  \"color_id\": {{color_id}},\n  \"body_type_id\": {{body_type_id}},\n  \"fuel_type_id\": {{fuel_type_id}},\n  \"transmission_id\": {{transmission_id}},\n  \"condition_id\": {{condition_id}},\n  \"year\": {{year}},\n  \"price\": 350000,\n  \"mileage\": 45000,\n  \"title\": \"تويوتا كورولا موديل حديث بحالة ممتازة\",\n  \"description\": \"سيارة بحالة ممتازة، صيانة دورية، بدون حوادث، مكيف يعمل بشكل جيد جداً.\",\n  \"plate_number\": \"ABC1234\",\n  \"vin\": \"WVWZZZ1JZXW000001\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/my/listings",
+              "host": ["{{base_url}}"],
+              "path": ["my", "listings"]
+            },
+            "description": "Creates a draft listing owned by the authenticated user. All fields are optional on create; status is always draft (owners cannot publish directly). Sensitive fields are only returned masked. Captures listing_id and content_version."
+          }
+        },
+        {
+          "name": "Show my listing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const d = pm.response.json().data;",
+                  "pm.test('has images and history', function () { pm.expect(d).to.have.property('images'); pm.expect(d).to.have.property('status_history'); });",
+                  "pm.collectionVariables.set('content_version', String(d.content_version));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/my/listings/{{listing_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["my", "listings", "{{listing_id}}"]
+            },
+            "description": "Returns the owner listing with images and status_history. Other users get 403 LISTING_NOT_OWNED."
+          }
+        },
+        {
+          "name": "Update listing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.collectionVariables.set('content_version', String(pm.response.json().data.content_version));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 375000,\n  \"title\": \"تويوتا كورولا موديل حديث — سعر محدث\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/my/listings/{{listing_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["my", "listings", "{{listing_id}}"]
+            },
+            "description": "Partial update. Editing a published listing increments content_version and re-opens it for review. Invalid transitions return 409 INVALID_STATUS_TRANSITION."
+          }
+        },
+        {
+          "name": "Upload image",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 202', function () { pm.response.to.have.status(202); });",
+                  "const d = pm.response.json().data;",
+                  "pm.test('processing is pending', function () { pm.expect(d.processing_status).to.eql('pending'); });",
+                  "pm.collectionVariables.set('image_id', d.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "image", "type": "file", "src": "", "description": "JPEG, PNG, or WebP up to image_max_mb (default 10MB)" }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/my/listings/{{listing_id}}/images",
+              "host": ["{{base_url}}"],
+              "path": ["my", "listings", "{{listing_id}}", "images"]
+            },
+            "description": "Multipart upload of a car photo (JPEG/PNG/WebP). Returns 202 with { id, processing_status: pending }; WebP variants are generated asynchronously. Errors: 413 IMAGE_TOO_LARGE, 415 IMAGE_INVALID_TYPE, 422 IMAGE_LIMIT_EXCEEDED, 409 INVALID_STATUS_TRANSITION. Captures image_id."
+          }
+        },
+        {
+          "name": "Reorder images",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"image_ids\": [\"{{image_id}}\"]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/my/listings/{{listing_id}}/images/reorder",
+              "host": ["{{base_url}}"],
+              "path": ["my", "listings", "{{listing_id}}", "images", "reorder"]
+            },
+            "description": "Must include every image public_id of the listing exactly once (in the desired order). Validate via GET /my/listings/{listing} images[].id. Returns the reordered images."
+          }
+        },
+        {
+          "name": "Set primary image",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/my/listings/{{listing_id}}/images/{{image_id}}/primary",
+              "host": ["{{base_url}}"],
+              "path": ["my", "listings", "{{listing_id}}", "images", "{{image_id}}", "primary"]
+            },
+            "description": "Marks the image as primary (only ready images allowed). Previously primary becomes false."
+          }
+        },
+        {
+          "name": "Retry failed image",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/my/listings/{{listing_id}}/images/{{image_id}}/retry",
+              "host": ["{{base_url}}"],
+              "path": ["my", "listings", "{{listing_id}}", "images", "{{image_id}}", "retry"]
+            },
+            "description": "Re-queues processing for an image in `failed` state and returns { id, processing_status: pending }. Non-failed images return 422 VALIDATION_FAILED."
+          }
+        },
+        {
+          "name": "Delete image",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/my/listings/{{listing_id}}/images/{{image_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["my", "listings", "{{listing_id}}", "images", "{{image_id}}"]
+            },
+            "description": "Soft-deletes the image, re-normalizes sort_order, and promotes the next ready image to primary if needed."
+          }
+        },
+        {
+          "name": "Submit listing for review",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('status is pending', function () { pm.expect(pm.response.json().data.status).to.eql('pending'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/my/listings/{{listing_id}}/submit",
+              "host": ["{{base_url}}"],
+              "path": ["my", "listings", "{{listing_id}}", "submit"]
+            },
+            "description": "Moves draft/rejected/expired listing to pending. Requires complete fields and at least images_min (default 5) ready images; otherwise 422 VALIDATION_FAILED with fields.images. Only an admin can publish."
+          }
+        },
+        {
+          "name": "Withdraw listing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('status is draft', function () { pm.expect(pm.response.json().data.status).to.eql('draft'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/my/listings/{{listing_id}}/withdraw",
+              "host": ["{{base_url}}"],
+              "path": ["my", "listings", "{{listing_id}}", "withdraw"]
+            },
+            "description": "Withdraws a pending listing back to draft so it can be edited."
+          }
+        },
+        {
+          "name": "Mark listing as sold",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('status is sold', function () { pm.expect(pm.response.json().data.status).to.eql('sold'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/my/listings/{{listing_id}}/sold",
+              "host": ["{{base_url}}"],
+              "path": ["my", "listings", "{{listing_id}}", "sold"]
+            },
+            "description": "Marks a published listing as sold (terminal state; it disappears from the public feed)."
+          }
+        },
+        {
+          "name": "Renew expired listing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('status is pending', function () { pm.expect(pm.response.json().data.status).to.eql('pending'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/my/listings/{{listing_id}}/renew",
+              "host": ["{{base_url}}"],
+              "path": ["my", "listings", "{{listing_id}}", "renew"]
+            },
+            "description": "Renews an expired listing; it goes back to pending for moderation and requires ready images."
+          }
+        },
+        {
+          "name": "Delete listing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/my/listings/{{listing_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["my", "listings", "{{listing_id}}"]
+            },
+            "description": "Soft-deletes an owner listing (allowed for draft/rejected/expired/pending). Published listings must be handled through the proper lifecycle."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "description": "In-app notifications and push device tokens. Requires a bearer token.",
+      "item": [
+        {
+          "name": "List notifications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.length > 0) { pm.collectionVariables.set('notification_id', body.data[0].id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/notifications?unread=0&page=1&per_page=20",
+              "host": ["{{base_url}}"],
+              "path": ["notifications"],
+              "query": [
+                { "key": "unread", "value": "0", "description": "Set to 1 to return unread only" },
+                { "key": "page", "value": "1" },
+                { "key": "per_page", "value": "20" }
+              ]
+            },
+            "description": "Paginated in-app notifications (newest first). Captures the first notification_id."
+          }
+        },
+        {
+          "name": "Unread notifications count",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('returns count', function () { pm.expect(pm.response.json().data.count).to.be.a('number'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/notifications/unread-count",
+              "host": ["{{base_url}}"],
+              "path": ["notifications", "unread-count"]
+            },
+            "description": "Returns { data: { count } } for unread notifications."
+          }
+        },
+        {
+          "name": "Mark all notifications read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/notifications/read-all",
+              "host": ["{{base_url}}"],
+              "path": ["notifications", "read-all"]
+            },
+            "description": "Marks all unread notifications as read and returns { data: { updated } }."
+          }
+        },
+        {
+          "name": "Mark one notification read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/notifications/{{notification_id}}/read",
+              "host": ["{{base_url}}"],
+              "path": ["notifications", "{{notification_id}}", "read"]
+            },
+            "description": "Marks a single notification (UUID) as read and returns { data: { id, read_at } }."
+          }
+        },
+        {
+          "name": "Register device token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200 or 201', function () { pm.expect([200, 201]).to.include(pm.response.code); });",
+                  "pm.collectionVariables.set('device_id', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"platform\": \"android\",\n  \"token\": \"fcm-token-postman\",\n  \"app_version\": \"1.0.0\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/devices",
+              "host": ["{{base_url}}"],
+              "path": ["devices"]
+            },
+            "description": "Registers or updates an FCM device token (201 created, 200 updated existing). Captures device_id."
+          }
+        },
+        {
+          "name": "Unregister device",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json", "type": "text" }],
+            "url": {
+              "raw": "{{base_url}}/devices/{{device_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["devices", "{{device_id}}"]
+            },
+            "description": "Deletes the push device token registration."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Events",
+      "description": "Client analytics event ingestion. Works for guests and authenticated users.",
+      "item": [
+        {
+          "name": "Submit client events",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 202', function () { pm.response.to.have.status(202); });",
+                  "pm.test('events accepted', function () { pm.expect(pm.response.json().data.accepted).to.be.above(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "auth": { "type": "noauth" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"events\": [\n    {\n      \"name\": \"listing_viewed\",\n      \"occurred_at\": \"2026-12-27T10:00:00Z\",\n      \"properties\": {\n        \"listing_id\": \"{{listing_id}}\",\n        \"source\": \"postman\",\n        \"phone\": \"+201012345678\"\n      }\n    },\n    {\n      \"name\": \"app_open\",\n      \"occurred_at\": \"2026-12-27T10:00:01Z\",\n      \"properties\": { \"platform\": \"android\" },\n      \"anonymous_id\": \"anon-postman\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events",
+              "host": ["{{base_url}}"],
+              "path": ["events"]
+            },
+            "description": "Batch of 1..100 events. Allowed names: listing_viewed, listing_shared, listing_contact_clicked, contact_cta_clicked, favourite_toggled, filter_applied, search_filter_used, search_performed, app_open, notification_opened, screen_viewed. Sensitive keys (e.g. phone) are stripped server-side; listing_id is resolved from public_id and removed from properties."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1879 @@
+openapi: 3.0.3
+info:
+  title: CarSystem API
+  version: 1.0.0
+  description: |
+    REST API for the CarSystem used-car marketplace mobile app.
+
+    * Guest-first: browsing, search, and lookups work without a token.
+    * Auth: OTP login returns a Sanctum bearer token (`Authorization: Bearer <token>`).
+    * IDs in responses are ULIDs (`public_id`), never internal numeric IDs.
+    * Dates are ISO-8601 UTC (`2026-12-26T10:15:00Z`).
+    * Errors always use the unified envelope `{ "error": { code, message, internal_code, fields?, request_id, retry_after_seconds? } }`.
+    * Send `Accept: application/json` and optionally `X-Request-Id`; every response echoes `X-Request-Id`.
+    * Pagination uses `page` (default 1) and `per_page` (default 20, max 50).
+    * Spare parts endpoints do not exist in Phase 1 (`spare_parts_enabled` is always `false`).
+  contact:
+    name: CarSystem Support
+    email: support@carsystem.app
+servers:
+  - url: http://localhost:8088/api/v1
+    description: Local Docker environment
+  - url: https://carsystem.example.com/api/v1
+    description: Production (replace host)
+tags:
+  - name: System
+    description: Health, config, and lookup endpoints
+  - name: Auth
+    description: OTP authentication and account management
+  - name: Listings
+    description: Public listings feed, detail, and engagement
+  - name: My Listings
+    description: Owner listing lifecycle and media management
+  - name: Engagement
+    description: Favourites, contact reveals, and reports
+  - name: Notifications
+    description: In-app notifications and devices
+  - name: Events
+    description: Client analytics events
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Health check
+      security: []
+      responses:
+        '200':
+          description: Service and DB are healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      status: { type: string, example: ok }
+                      db: { type: boolean, example: true }
+        '503':
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      status: { type: string, example: degraded }
+                      db: { type: boolean, example: false }
+
+  /app/config:
+    get:
+      tags: [System]
+      summary: App configuration, feature flags, public limits
+      security: []
+      responses:
+        '200':
+          description: Configuration payload with ETag
+          headers:
+            ETag:
+              schema: { type: string }
+            Cache-Control:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      feature_flags:
+                        type: object
+                        additionalProperties: { type: boolean }
+                        example:
+                          spare_parts_enabled: false
+                          push_notifications_enabled: true
+                      limits:
+                        $ref: '#/components/schemas/PublicLimits'
+                      report_reasons:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code: { type: string, example: fraud }
+                            label: { type: string, example: احتيال أو نصب }
+                      supported_mime:
+                        type: array
+                        items: { type: string }
+                        example: [image/jpeg, image/png, image/webp]
+                      support:
+                        type: object
+                        properties:
+                          email: { type: string }
+                          whatsapp: { type: string, nullable: true }
+        '304':
+          description: 'Not modified (send `If-None-Match: <etag>`)'
+
+  /lookups/governorates:
+    get:
+      tags: [System]
+      summary: List active governorates
+      security: []
+      responses:
+        '200':
+          description: Governorates sorted by sort_order
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Governorate'
+        '304':
+          description: Not modified
+
+  /lookups/governorates/{governorate}/areas:
+    get:
+      tags: [System]
+      summary: List active areas of a governorate
+      security: []
+      parameters:
+        - name: governorate
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Areas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Area'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /lookups/brands:
+    get:
+      tags: [System]
+      summary: List active brands (optionally filtered)
+      security: []
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 100 }
+          description: Prefix match against Arabic/English name and aliases.
+        - name: popular
+          in: query
+          schema: { type: string, enum: ['0', '1'] }
+      responses:
+        '200':
+          description: Brands
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Brand'
+
+  /lookups/brands/{brand}/models:
+    get:
+      tags: [System]
+      summary: List active models of a brand
+      security: []
+      parameters:
+        - name: brand
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: year
+          in: query
+          schema: { type: integer, minimum: 1900, maximum: 2100 }
+      responses:
+        '200':
+          description: Models
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CarModel'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /lookups/options:
+    get:
+      tags: [System]
+      summary: Vehicle lookup options
+      security: []
+      responses:
+        '200':
+          description: Colors, body types, fuel types, transmissions, conditions, ranges
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      colors:
+                        type: array
+                        items: { $ref: '#/components/schemas/LookupOption' }
+                      body_types:
+                        type: array
+                        items: { $ref: '#/components/schemas/LookupOption' }
+                      fuel_types:
+                        type: array
+                        items: { $ref: '#/components/schemas/LookupOption' }
+                      transmissions:
+                        type: array
+                        items: { $ref: '#/components/schemas/LookupOption' }
+                      listing_conditions:
+                        type: array
+                        items: { $ref: '#/components/schemas/LookupOption' }
+                      year_range:
+                        type: array
+                        items: { type: integer }
+                        example: [1980, 2027]
+                      price_range:
+                        type: array
+                        items: { type: integer }
+                        example: [0, 10000000]
+
+  /auth/otp/request:
+    post:
+      tags: [Auth]
+      summary: Request a login OTP
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone:
+                  type: string
+                  maxLength: 20
+                  example: '01001234567'
+                purpose:
+                  type: string
+                  enum: [login]
+                  default: login
+      responses:
+        '200':
+          description: OTP requested (generic response to avoid phone enumeration)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      sent: { type: boolean, example: true }
+                  message: { type: string }
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/OtpRateLimited'
+
+  /auth/otp/verify:
+    post:
+      tags: [Auth]
+      summary: Verify OTP and obtain a Sanctum token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, code]
+              properties:
+                phone: { type: string, maxLength: 20, example: '01001234567' }
+                code: { type: string, pattern: '^[0-9]{6}$', example: '123456' }
+                name: { type: string, nullable: true, maxLength: 100 }
+                device:
+                  type: object
+                  required: [platform]
+                  properties:
+                    platform: { type: string, enum: [ios, android] }
+                    token: { type: string, nullable: true, maxLength: 255 }
+                    app_version: { type: string, nullable: true, maxLength: 30 }
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      token: { type: string }
+                      token_expires_at: { type: string, format: date-time }
+                      user: { $ref: '#/components/schemas/User' }
+        '403':
+          description: Account suspended
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: ACCOUNT_SUSPENDED
+                  message: تم تعليق حسابك. يرجى التواصل مع الدعم.
+                  internal_code: E-AUTH-403
+                  request_id: 01JEXAMPLEREQUESTID0000000
+        '422':
+          description: Invalid/expired OTP or attempts exceeded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                invalid:
+                  value:
+                    error:
+                      code: OTP_INVALID
+                      message: رمز التحقق غير صحيح.
+                      internal_code: E-OTP-422
+                      request_id: 01JEXAMPLEREQUESTID0000000
+                expired:
+                  value:
+                    error:
+                      code: OTP_EXPIRED
+                      message: انتهت صلاحية رمز التحقق. يرجى طلب رمز جديد.
+                      internal_code: E-OTP-423
+                      request_id: 01JEXAMPLEREQUESTID0000000
+                attempts:
+                  value:
+                    error:
+                      code: OTP_ATTEMPTS_EXCEEDED
+                      message: تم تجاوز عدد المحاولات المسموح بها. يرجى طلب رمز جديد.
+                      internal_code: E-OTP-424
+                      request_id: 01JEXAMPLEREQUESTID0000000
+        '429':
+          $ref: '#/components/responses/OtpRateLimited'
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current authenticated user
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: User profile with counters
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AccountSuspended'
+
+  /users/me:
+    patch:
+      tags: [Auth]
+      summary: Update profile (name, push preference)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 100 }
+                push_enabled: { type: boolean }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+                  message: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke current token and optionally deactivate a device token
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                device_token: { type: string, nullable: true, maxLength: 255 }
+      responses:
+        '200':
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { nullable: true, example: null }
+                  message: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/account/delete/request:
+    post:
+      tags: [Auth]
+      summary: Send OTP to confirm account deletion
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: OTP sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { nullable: true, example: null }
+                  message: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/OtpRateLimited'
+
+  /auth/account:
+    delete:
+      tags: [Auth]
+      summary: Delete (anonymize) the account after OTP confirmation
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '204':
+          description: Account deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: Invalid/expired OTP
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /listings:
+    get:
+      tags: [Listings]
+      summary: Public listings feed with filters, search, and sorting
+      security:
+        - {}
+        - bearerAuth: []
+      description: |
+        Only `published` listings that are not expired are returned.
+        Unknown query parameters are rejected with 422 `VALIDATION_FAILED` and `fields.filter`.
+        When authenticated, `is_favourited` reflects the viewer's favourites.
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: 'Full-text search (Arabic/English); normalized, minimum 2 chars. Short queries return 422 SEARCH_QUERY_TOO_SHORT.' }
+        - { name: governorate_id, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: area_id, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: brand_id, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: model_id, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: year_from, in: query, schema: { type: integer, minimum: 1900, maximum: 2100 } }
+        - { name: year_to, in: query, schema: { type: integer, minimum: 1900, maximum: 2100 } }
+        - { name: price_from, in: query, schema: { type: number, minimum: 0 } }
+        - { name: price_to, in: query, schema: { type: number, minimum: 0 } }
+        - { name: mileage_max, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: color_id, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: body_type_id, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: fuel_type_id, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: transmission_id, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: condition_id, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: sort, in: query, schema: { type: string, enum: [newest, price_asc, price_desc, year_desc, mileage_asc, relevance], default: newest } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Paginated listing cards
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/ListingCard' }
+        '422':
+          description: Validation error or search query too short
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                unknownFilter:
+                  value:
+                    error:
+                      code: VALIDATION_FAILED
+                      message: البيانات المدخلة غير صحيحة.
+                      internal_code: E-VAL-422
+                      fields:
+                        filter: ['عامل تصفية غير معروف: foo']
+                      request_id: 01JEXAMPLEREQUESTID0000000
+                shortQuery:
+                  value:
+                    error:
+                      code: SEARCH_QUERY_TOO_SHORT
+                      message: كلمة البحث يجب أن تكون حرفين على الأقل.
+                      internal_code: E-SRCH-422
+                      request_id: 01JEXAMPLEREQUESTID0000000
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /listings/{listing}:
+    get:
+      tags: [Listings]
+      summary: Public listing detail
+      security:
+        - {}
+        - bearerAuth: []
+      description: Views are counted once per viewer (user, or IP + user agent for guests) per 24 hours. Sensitive fields (phone, plate, VIN) are never returned here.
+      parameters:
+        - name: listing
+          in: path
+          required: true
+          schema: { type: string }
+          description: Listing public_id (ULID)
+        - name: source
+          in: query
+          schema: { type: string, maxLength: 50 }
+          description: Optional analytics source label.
+      responses:
+        '200':
+          description: Listing detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ListingDetail' }
+        '404':
+          $ref: '#/components/responses/ListingNotFound'
+
+  /listings/{listing}/contact:
+    post:
+      tags: [Engagement]
+      summary: Reveal the seller phone number (rate limited)
+      security: [{ bearerAuth: [] }]
+      description: Counts against the viewer daily quota (`contact_reveal_daily_limit`, default 30). The listing owner revealing their own listing does not consume quota. Returns 429 `CONTACT_RATE_LIMITED` with `Retry-After` when exhausted.
+      parameters:
+        - { name: listing, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Revealed contact info
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      phone: { type: string, example: '+201012345678' }
+                      whatsapp_url: { type: string, example: 'https://wa.me/201012345678' }
+                      remaining_today: { type: integer, example: 29 }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/ListingNotFound'
+        '429':
+          description: Daily contact reveal limit reached
+          headers:
+            Retry-After:
+              schema: { type: integer }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: CONTACT_RATE_LIMITED
+                  message: تم تجاوز الحد اليومي لكشف أرقام البائعين.
+                  internal_code: E-CNT-429
+                  request_id: 01JEXAMPLEREQUESTID00000000
+                  retry_after_seconds: 3600
+
+  /listings/{listing}/favourite:
+    post:
+      tags: [Engagement]
+      summary: Add listing to favourites (idempotent)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: listing, in: path, required: true, schema: { type: string } }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      is_favourited: { type: boolean, example: true }
+        '200':
+          description: Already favourited
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      is_favourited: { type: boolean, example: true }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/ListingNotFound'
+    delete:
+      tags: [Engagement]
+      summary: Remove listing from favourites
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: listing, in: path, required: true, schema: { type: string } }
+      responses:
+        '204':
+          description: Removed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/ListingNotFound'
+
+  /favourites:
+    get:
+      tags: [Engagement]
+      summary: List the authenticated user's favourite listings
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Paginated listing cards (newest favourite first)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/ListingCard' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /listings/{listing}/reports:
+    post:
+      tags: [Engagement]
+      summary: Report a published listing
+      security: [{ bearerAuth: [] }]
+      description: |
+        One open/all report per user per listing (`REPORT_DUPLICATE`, 409). Daily limit `report_daily_limit` (default 10) returns 429 `REPORT_RATE_LIMITED`.
+        When open reports reach `report_auto_hide_threshold` (default 3), the listing is auto-suspended and its owner is notified.
+      parameters:
+        - { name: listing, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason_code]
+              properties:
+                reason_code:
+                  type: string
+                  enum: [fraud, sold, wrong_info, duplicate, prohibited, other]
+                description: { type: string, nullable: true, maxLength: 1000 }
+      responses:
+        '201':
+          description: Report created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id: { type: integer, example: 12 }
+                      status: { type: string, example: open }
+                      reason_code: { type: string, example: fraud }
+                      created_at: { type: string, format: date-time }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/ListingNotFound'
+        '409':
+          description: Duplicate report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: REPORT_DUPLICATE
+                  message: لقد أرسلت بلاغاً عن هذا الإعلان بالفعل.
+                  internal_code: E-RPT-409
+                  request_id: 01JEXAMPLEREQUESTID0000000
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          description: Daily report limit reached
+          headers:
+            Retry-After:
+              schema: { type: integer }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: REPORT_RATE_LIMITED
+                  message: تم تجاوز الحد اليومي لإرسال البلاغات.
+                  internal_code: E-RPT-429
+                  request_id: 01JEXAMPLEREQUESTID0000000
+                  retry_after_seconds: 4200
+
+  /my/listings:
+    get:
+      tags: [My Listings]
+      summary: List the owner's listings
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, pending, rejected, published, suspended, sold, expired, deleted]
+          description: Filter by status. When omitted, all non-deleted listings are returned.
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Paginated owner listings
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/MyListing' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags: [My Listings]
+      summary: Create a draft listing
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ListingWrite' }
+      responses:
+        '201':
+          description: Draft created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/MyListing' }
+                  message: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /my/listings/{listing}:
+    get:
+      tags: [My Listings]
+      summary: Show an owner listing with images and status history
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: listing, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Owner listing
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/MyListing' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ListingNotOwned'
+        '404':
+          $ref: '#/components/responses/ListingNotFound'
+    patch:
+      tags: [My Listings]
+      summary: Update a listing
+      security: [{ bearerAuth: [] }]
+      description: |
+        Only `draft`, `rejected`, `expired` (and `pending` while editable) listings can be edited. Editing a `published` listing with changes to any reviewable field re-opens it for review (`status` becomes `pending`, `content_version` increments) and preserves history.
+      parameters:
+        - { name: listing, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ListingWrite' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/MyListing' }
+                  message: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ListingNotOwned'
+        '404':
+          $ref: '#/components/responses/ListingNotFound'
+        '409':
+          description: Invalid status transition
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags: [My Listings]
+      summary: Soft-delete an owner listing
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: listing, in: path, required: true, schema: { type: string } }
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ListingNotOwned'
+        '404':
+          $ref: '#/components/responses/ListingNotFound'
+        '409':
+          description: Invalid status transition (e.g. published listing must be sold or withdrawn first where required)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /my/listings/{listing}/submit:
+    post:
+      tags: [My Listings]
+      summary: Submit draft/rejected listing for moderation
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: listing, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Submitted (status pending)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/MyListing' }
+                  message: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ListingNotOwned'
+        '404':
+          $ref: '#/components/responses/ListingNotFound'
+        '409':
+          description: Invalid status transition
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: Missing required fields or fewer than `images_min` ready images
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: VALIDATION_FAILED
+                  message: البيانات المدخلة غير صحيحة.
+                  internal_code: E-VAL-422
+                  fields:
+                    images: ['يجب إضافة 5 صور جاهزة على الأقل قبل إرسال الإعلان للمراجعة.']
+                  request_id: 01JEXAMPLEREQUESTID0000000
+
+  /my/listings/{listing}/withdraw:
+    post:
+      tags: [My Listings]
+      summary: Withdraw a pending listing back to draft
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: listing, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Withdrawn
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/MyListing' }
+                  message: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ListingNotOwned'
+        '404':
+          $ref: '#/components/responses/ListingNotFound'
+        '409':
+          description: Invalid status transition
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /my/listings/{listing}/sold:
+    post:
+      tags: [My Listings]
+      summary: Mark a published listing as sold
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: listing, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Marked sold
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/MyListing' }
+                  message: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ListingNotOwned'
+        '404':
+          $ref: '#/components/responses/ListingNotFound'
+        '409':
+          description: Invalid status transition
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /my/listings/{listing}/renew:
+    post:
+      tags: [My Listings]
+      summary: Renew an expired listing (goes back to review)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: listing, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Renewed (status pending)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/MyListing' }
+                  message: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ListingNotOwned'
+        '404':
+          $ref: '#/components/responses/ListingNotFound'
+        '409':
+          description: Invalid status transition
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /my/listings/{listing}/images:
+    post:
+      tags: [My Listings]
+      summary: Upload an image to a listing
+      security: [{ bearerAuth: [] }]
+      description: |
+        Accepts JPEG, PNG, or WebP up to `image_max_mb` (default 10MB). Processing is asynchronous: the response is 202 with `processing_status: pending`.
+        Uploading/reordering/setting primary/deleting images on a `published` listing re-opens it for review.
+        The maximum number of images per listing is `images_max` (default 15).
+      parameters:
+        - { name: listing, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '202':
+          description: Accepted for processing
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id: { type: string, description: Image public_id (ULID) }
+                      processing_status: { type: string, example: pending }
+                  message: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ListingNotOwned'
+        '404':
+          $ref: '#/components/responses/ListingNotFound'
+        '409':
+          description: Listing status does not allow image changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '413':
+          description: Image too large
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: IMAGE_TOO_LARGE
+                  message: حجم الصورة يتجاوز الحد المسموح (10 ميجابايت).
+                  internal_code: E-MEDIA-413
+                  request_id: 01JEXAMPLEREQUESTID0000000
+        '415':
+          description: Unsupported image type
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: IMAGE_INVALID_TYPE
+                  message: 'نوع الصورة غير مدعوم. الأنواع المسموحة: JPEG أو PNG أو WebP.'
+                  internal_code: E-MEDIA-415
+                  request_id: 01JEXAMPLEREQUESTID0000000
+        '422':
+          description: Image limit exceeded or invalid payload
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: IMAGE_LIMIT_EXCEEDED
+                  message: تم تجاوز الحد الأقصى لعدد الصور (15 صورة).
+                  internal_code: E-MEDIA-422
+                  request_id: 01JEXAMPLEREQUESTID0000000
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /my/listings/{listing}/images/reorder:
+    patch:
+      tags: [My Listings]
+      summary: Reorder all listing images
+      security: [{ bearerAuth: [] }]
+      description: Must send every image public_id exactly once.
+      parameters:
+        - { name: listing, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [image_ids]
+              properties:
+                image_ids:
+                  type: array
+                  minItems: 1
+                  items: { type: string }
+      responses:
+        '200':
+          description: Reordered images
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      images:
+                        type: array
+                        items: { $ref: '#/components/schemas/OwnerImage' }
+                  message: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ListingNotOwned'
+        '409':
+          description: Listing status does not allow image changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /my/listings/{listing}/images/{image}/primary:
+    put:
+      tags: [My Listings]
+      summary: Set the primary image
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: listing, in: path, required: true, schema: { type: string } }
+        - { name: image, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Primary image updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      images:
+                        type: array
+                        items: { $ref: '#/components/schemas/OwnerImage' }
+                  message: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ListingNotOwned'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Listing status does not allow image changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: Image is not ready yet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /my/listings/{listing}/images/{image}:
+    delete:
+      tags: [My Listings]
+      summary: Delete an image
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: listing, in: path, required: true, schema: { type: string } }
+        - { name: image, in: path, required: true, schema: { type: string } }
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ListingNotOwned'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Listing status does not allow image changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /my/listings/{listing}/images/{image}/retry:
+    post:
+      tags: [My Listings]
+      summary: Retry processing a failed image
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: listing, in: path, required: true, schema: { type: string } }
+        - { name: image, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Retry queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id: { type: string }
+                      processing_status: { type: string, example: pending }
+                  message: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ListingNotOwned'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Image is not in failed status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: List notifications
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: unread, in: query, schema: { type: string, enum: ['0', '1'], default: '0' } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Paginated notifications (newest first)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PaginatedResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Notification' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /notifications/unread-count:
+    get:
+      tags: [Notifications]
+      summary: Get unread notifications count
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Count
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      count: { type: integer, example: 2 }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Mark all notifications as read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Updated count
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      updated: { type: integer, example: 3 }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /notifications/{notification}/read:
+    post:
+      tags: [Notifications]
+      summary: Mark one notification as read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: notification, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Marked read
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id: { type: string }
+                      read_at: { type: string, format: date-time }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /devices:
+    post:
+      tags: [Notifications]
+      summary: Register or update a push device token
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform, token]
+              properties:
+                platform: { type: string, enum: [ios, android] }
+                token: { type: string, maxLength: 255 }
+                app_version: { type: string, nullable: true, maxLength: 30 }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Device'
+        '200':
+          description: Updated existing token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Device'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /devices/{device}:
+    delete:
+      tags: [Notifications]
+      summary: Unregister a push device
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: device, in: path, required: true, schema: { type: string } }
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /events:
+    post:
+      tags: [Events]
+      summary: Submit client analytics events (batch)
+      security:
+        - {}
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [events]
+              properties:
+                events:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [name, occurred_at]
+                    properties:
+                      name:
+                        type: string
+                        enum:
+                          - listing_viewed
+                          - listing_shared
+                          - listing_contact_clicked
+                          - contact_cta_clicked
+                          - favourite_toggled
+                          - filter_applied
+                          - search_filter_used
+                          - search_performed
+                          - app_open
+                          - notification_opened
+                          - screen_viewed
+                      occurred_at: { type: string, format: date-time }
+                      properties:
+                        type: object
+                        additionalProperties: true
+                        description: Sensitive keys (e.g. phone) are stripped server-side; `listing_id` is resolved from public_id and removed from properties.
+                      anonymous_id: { type: string, nullable: true, maxLength: 128 }
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      accepted: { type: integer, example: 2 }
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum token
+
+  responses:
+    Unauthorized:
+      description: Authentication required or token invalid
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: AUTH_REQUIRED
+              message: يجب تسجيل الدخول للمتابعة.
+              internal_code: E-AUTH-401
+              request_id: 01JEXAMPLEREQUESTID0000000
+    AccountSuspended:
+      description: Account is suspended
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: ACCOUNT_SUSPENDED
+              message: تم تعليق حسابك. يرجى التواصل مع الدعم.
+              internal_code: E-AUTH-403
+              request_id: 01JEXAMPLEREQUESTID0000000
+    ListingNotOwned:
+      description: Listing belongs to another user
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: LISTING_NOT_OWNED
+              message: لا تملك صلاحية تعديل هذا الإعلان.
+              internal_code: E-LIST-403
+              request_id: 01JEXAMPLEREQUESTID0000000
+    ListingNotFound:
+      description: Listing not found or not public
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: LISTING_NOT_FOUND
+              message: الإعلان غير موجود.
+              internal_code: E-LIST-404
+              request_id: 01JEXAMPLEREQUESTID0000000
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: NOT_FOUND
+              message: المورد المطلوب غير موجود.
+              internal_code: E-SYS-404
+              request_id: 01JEXAMPLEREQUESTID0000000
+    ValidationError:
+      description: Validation failed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: VALIDATION_FAILED
+              message: البيانات المدخلة غير صحيحة.
+              internal_code: E-VAL-422
+              fields:
+                price: ['السعر مطلوب.']
+              request_id: 01JEXAMPLEREQUESTID0000000
+    RateLimited:
+      description: Too many requests
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: RATE_LIMITED
+              message: تم تجاوز الحد المسموح من الطلبات. يرجى المحاولة لاحقاً.
+              internal_code: E-RATE-429
+              request_id: 01JEXAMPLEREQUESTID0000000
+              retry_after_seconds: 60
+    OtpRateLimited:
+      description: OTP rate limit or cooldown
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: OTP_RATE_LIMITED
+              message: تم تجاوز الحد المسموح لإرسال رمز التحقق. يرجى المحاولة لاحقاً.
+              internal_code: E-OTP-429
+              request_id: 01JEXAMPLEREQUESTID0000000
+              retry_after_seconds: 60
+
+  schemas:
+    PublicLimits:
+      type: object
+      properties:
+        images_min: { type: integer, example: 5 }
+        images_max: { type: integer, example: 15 }
+        image_max_mb: { type: integer, example: 10 }
+        listing_ttl_days: { type: integer, example: 30 }
+        otp_ttl_seconds: { type: integer, example: 300 }
+        contact_reveal_daily_limit: { type: integer, example: 30 }
+        report_daily_limit: { type: integer, example: 10 }
+        report_auto_hide_threshold: { type: integer, example: 3 }
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, internal_code, request_id]
+          properties:
+            code:
+              type: string
+              description: Stable UPPER_SNAKE error code from ErrorCode enum
+              example: VALIDATION_FAILED
+            message:
+              type: string
+              example: البيانات المدخلة غير صحيحة.
+            internal_code:
+              type: string
+              example: E-VAL-422
+            fields:
+              type: object
+              additionalProperties:
+                type: array
+                items: { type: string }
+            request_id:
+              type: string
+              example: 01JEXAMPLEREQUESTID0000000
+            retry_after_seconds:
+              type: integer
+
+    PaginatedResponse:
+      type: object
+      properties:
+        meta:
+          type: object
+          properties:
+            current_page: { type: integer, example: 1 }
+            per_page: { type: integer, example: 20 }
+            total: { type: integer, example: 123 }
+            last_page: { type: integer, example: 7 }
+            has_more: { type: boolean, example: true }
+        links:
+          type: object
+          properties:
+            first: { type: string, nullable: true }
+            last: { type: string, nullable: true }
+            prev: { type: string, nullable: true }
+            next: { type: string, nullable: true }
+
+    Governorate:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        name_ar: { type: string, example: القاهرة }
+        name_en: { type: string, nullable: true, example: Cairo }
+        slug: { type: string, example: cairo }
+
+    Area:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        governorate_id: { type: integer, example: 1 }
+        name_ar: { type: string, example: مدينة نصر }
+        name_en: { type: string, nullable: true, example: Nasr City }
+
+    Brand:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        name_ar: { type: string, example: تويوتا }
+        name_en: { type: string, nullable: true, example: Toyota }
+        slug: { type: string, example: toyota }
+        logo_path: { type: string, nullable: true }
+        is_popular: { type: boolean, example: true }
+
+    CarModel:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        brand_id: { type: integer, example: 1 }
+        name_ar: { type: string, example: كورولا }
+        name_en: { type: string, nullable: true, example: كورولا }
+        slug: { type: string, example: toyota-model-0 }
+        year_start: { type: integer, nullable: true, example: 1990 }
+        year_end: { type: integer, nullable: true }
+
+    LookupOption:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        name_ar: { type: string, example: سيدان }
+        name_en: { type: string, nullable: true, example: Sedan }
+        slug: { type: string, example: sedan }
+        hex_code: { type: string, nullable: true, example: '#FFFFFF' }
+
+    BriefRef:
+      type: object
+      nullable: true
+      properties:
+        id: { type: integer, example: 1 }
+        name_ar: { type: string, example: تويوتا }
+        name_en: { type: string, nullable: true, example: Toyota }
+
+    SpecRef:
+      type: object
+      nullable: true
+      properties:
+        id: { type: integer, example: 1 }
+        name_ar: { type: string, example: سيدان }
+        name_en: { type: string, nullable: true, example: Sedan }
+        slug: { type: string, nullable: true, example: sedan }
+        hex_code: { type: string, nullable: true, example: '#FFFFFF' }
+
+    ImageUrls:
+      type: object
+      properties:
+        thumb: { type: string, nullable: true }
+        medium: { type: string, nullable: true }
+        large: { type: string, nullable: true }
+
+    ListingCard:
+      type: object
+      properties:
+        id: { type: string, example: 01JEXAMPLERULID0000000000 }
+        title: { type: string }
+        price: { type: number, nullable: true, example: 350000 }
+        currency: { type: string, example: EGP }
+        year: { type: integer, example: 2023 }
+        mileage: { type: integer, example: 45000 }
+        brand: { $ref: '#/components/schemas/BriefRef' }
+        model: { $ref: '#/components/schemas/BriefRef' }
+        governorate: { $ref: '#/components/schemas/BriefRef' }
+        area: { $ref: '#/components/schemas/BriefRef' }
+        primary_image:
+          type: object
+          nullable: true
+          properties:
+            thumb: { type: string, nullable: true }
+            medium: { type: string, nullable: true }
+        is_favourited: { type: boolean }
+        published_at: { type: string, format: date-time, nullable: true }
+
+    ListingDetail:
+      allOf:
+        - $ref: '#/components/schemas/ListingCard'
+        - type: object
+          properties:
+            description: { type: string, nullable: true }
+            images:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: string }
+                  urls: { $ref: '#/components/schemas/ImageUrls' }
+                  width: { type: integer, nullable: true }
+                  height: { type: integer, nullable: true }
+                  is_primary: { type: boolean }
+            specs:
+              type: object
+              properties:
+                color: { $ref: '#/components/schemas/SpecRef' }
+                body_type: { $ref: '#/components/schemas/SpecRef' }
+                fuel_type: { $ref: '#/components/schemas/SpecRef' }
+                transmission: { $ref: '#/components/schemas/SpecRef' }
+                condition: { $ref: '#/components/schemas/SpecRef' }
+            seller:
+              type: object
+              nullable: true
+              properties:
+                display_name: { type: string, example: بائع }
+                member_since: { type: string, format: date-time, nullable: true }
+            views_count: { type: integer }
+            favourites_count: { type: integer }
+
+    OwnerImage:
+      type: object
+      properties:
+        id: { type: string }
+        processing_status: { type: string, enum: [pending, processing, ready, failed] }
+        failure_code: { type: string, nullable: true }
+        urls: { $ref: '#/components/schemas/ImageUrls' }
+        width: { type: integer, nullable: true }
+        height: { type: integer, nullable: true }
+        size_bytes: { type: integer, nullable: true }
+        mime: { type: string, nullable: true, example: image/webp }
+        sort_order: { type: integer }
+        is_primary: { type: boolean }
+
+    StatusHistoryItem:
+      type: object
+      properties:
+        from_status: { type: string, nullable: true }
+        to_status: { type: string }
+        actor_type: { type: string, nullable: true }
+        reason_code: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    MyListing:
+      allOf:
+        - $ref: '#/components/schemas/ListingCard'
+        - type: object
+          properties:
+            status:
+              type: string
+              enum: [draft, pending, rejected, published, suspended, sold, expired, deleted]
+            description: { type: string, nullable: true }
+            content_version: { type: integer, example: 1 }
+            rejection_reason_code: { type: string, nullable: true }
+            rejection_reason_label: { type: string, nullable: true }
+            moderation_note: { type: string, nullable: true }
+            submitted_at: { type: string, format: date-time, nullable: true }
+            reviewed_at: { type: string, format: date-time, nullable: true }
+            expires_at: { type: string, format: date-time, nullable: true }
+            sold_at: { type: string, format: date-time, nullable: true }
+            plate_masked: { type: string, nullable: true, example: '•••• 1234' }
+            vin_masked: { type: string, nullable: true, example: '•••• 0001' }
+            specs:
+              type: object
+              properties:
+                color: { $ref: '#/components/schemas/SpecRef' }
+                body_type: { $ref: '#/components/schemas/SpecRef' }
+                fuel_type: { $ref: '#/components/schemas/SpecRef' }
+                transmission: { $ref: '#/components/schemas/SpecRef' }
+                condition: { $ref: '#/components/schemas/SpecRef' }
+            images:
+              type: array
+              items: { $ref: '#/components/schemas/OwnerImage' }
+            status_history:
+              type: array
+              items: { $ref: '#/components/schemas/StatusHistoryItem' }
+
+    ListingWrite:
+      type: object
+      description: All fields are optional on create (draft) and patch; completeness is validated on submit.
+      properties:
+        type: { type: string, enum: [car], default: car }
+        brand_id: { type: integer, nullable: true }
+        model_id: { type: integer, nullable: true, description: Must belong to brand_id }
+        governorate_id: { type: integer, nullable: true }
+        area_id: { type: integer, nullable: true, description: Must belong to governorate_id }
+        color_id: { type: integer, nullable: true }
+        body_type_id: { type: integer, nullable: true }
+        fuel_type_id: { type: integer, nullable: true }
+        transmission_id: { type: integer, nullable: true }
+        condition_id: { type: integer, nullable: true }
+        year: { type: integer, nullable: true, example: 2023 }
+        price: { type: number, nullable: true, minimum: 1, example: 350000 }
+        mileage: { type: integer, nullable: true, minimum: 0, example: 45000 }
+        title: { type: string, nullable: true, maxLength: 150 }
+        description: { type: string, nullable: true, maxLength: 5000 }
+        plate_number: { type: string, nullable: true, maxLength: 15, description: 'Letters/numbers/spaces/hyphens only.' }
+        vin: { type: string, nullable: true, description: '17 characters (excluding I, O, Q), normalized to uppercase.' }
+
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        status: { type: string, enum: [active, suspended, deleted] }
+        push_enabled: { type: boolean }
+        phone_verified_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time, nullable: true }
+        listings_count: { type: integer }
+        favourites_count: { type: integer }
+
+    Notification:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string }
+        category: { type: string }
+        title: { type: string }
+        body: { type: string }
+        listing_id: { type: string, nullable: true }
+        status: { type: string, nullable: true }
+        reason_code: { type: string, nullable: true }
+        read_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time, nullable: true }
+
+    Device:
+      type: object
+      properties:
+        id: { type: string }
+        platform: { type: string, enum: [ios, android] }
+        is_active: { type: boolean }

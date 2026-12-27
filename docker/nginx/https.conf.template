@@ -1,0 +1,94 @@
+# Production HTTPS template for CarSystem.
+# Terminate TLS either in an upstream reverse proxy (Traefik / Caddy / Nginx on the VPS)
+# and forward to this container on port 80, OR mount certificates and enable the 443 block
+# below. Replace carsystem.example.com and /etc/nginx/certs paths before using.
+#
+# Usage (with upstream TLS proxy):
+#   cp docker/nginx/https.conf.template docker/nginx/conf.d/https.conf
+#   docker compose restart nginx
+#
+# Required Laravel settings behind TLS:
+#   APP_URL=https://carsystem.example.com
+#   SESSION_SECURE_COOKIE=true
+#   (TrustProxies / URL::forceScheme('https') when the proxy terminates TLS)
+
+map $http_x_request_id $carsystem_request_id {
+    default $http_x_request_id;
+    ""      $request_id;
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name carsystem.example.com;
+
+    # Keep the framework health endpoint reachable over HTTP for the container
+    # healthcheck; everything else is redirected to HTTPS.
+    location = /up {
+        access_log off;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/public/index.php;
+        fastcgi_param SCRIPT_NAME /index.php;
+        fastcgi_param REQUEST_URI /up;
+        fastcgi_pass carsystem_app:9000;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name carsystem.example.com;
+    server_tokens off;
+
+    ssl_certificate     /etc/nginx/certs/fullchain.pem;
+    ssl_certificate_key /etc/nginx/certs/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_session_cache   shared:SSL:10m;
+    ssl_session_timeout 10m;
+    ssl_ciphers         ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+    ssl_prefer_server_ciphers off;
+
+    index index.php index.html;
+    root /var/www/html/public;
+    client_max_body_size 13m;
+    charset utf-8;
+
+    # HSTS: enable only after verifying HTTPS works on the whole domain.
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+
+    location ~ \.php$ {
+        try_files $uri =404;
+        fastcgi_split_path_info ^(.+\.php)(/.+)$;
+        fastcgi_pass carsystem_app:9000;
+        fastcgi_index index.php;
+        fastcgi_read_timeout 60s;
+        fastcgi_hide_header X-Powered-By;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_param PATH_INFO $fastcgi_path_info;
+        fastcgi_param HTTP_X_REQUEST_ID $carsystem_request_id;
+    }
+
+    location ~* \.(?:css|js|jpg|jpeg|png|webp|svg|ico|woff2?)$ {
+        expires 30d;
+        access_log off;
+        try_files $uri =404;
+    }
+}
