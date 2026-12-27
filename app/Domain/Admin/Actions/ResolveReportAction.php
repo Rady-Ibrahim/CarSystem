@@ -22,8 +22,7 @@ class ResolveReportAction
         private readonly AuditLogger $audit,
         private readonly AnalyticsRecorder $analytics,
         private readonly NotificationService $notifications,
-    ) {
-    }
+    ) {}
 
     public function dismiss(Report $report, Admin $admin, ?string $note = null): Report
     {

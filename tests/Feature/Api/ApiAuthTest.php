@@ -6,6 +6,7 @@ use App\Domain\Auth\Enums\OtpPurpose;
 use App\Domain\Auth\Models\OtpCode;
 use App\Domain\Auth\Models\User;
 use App\Domain\Auth\Services\PhoneNormalizer;
+use App\Domain\Listings\Enums\ListingStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\BuildsListings;
 use Tests\TestCase;
@@ -204,7 +205,7 @@ class ApiAuthTest extends TestCase
             'phone' => '+201001234567',
             'name' => 'صاحب حساب',
         ]);
-        $listing = $this->makeListing($user, \App\Domain\Listings\Enums\ListingStatus::Published);
+        $listing = $this->makeListing($user, ListingStatus::Published);
         $headers = $this->authHeaders($user);
 
         $this->insertOtp('01001234567', '654321', OtpPurpose::DeleteAccount);

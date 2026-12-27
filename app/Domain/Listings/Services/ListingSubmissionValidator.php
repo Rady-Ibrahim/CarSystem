@@ -2,6 +2,7 @@
 
 namespace App\Domain\Listings\Services;
 
+use App\Domain\Admin\Services\SettingsService;
 use App\Domain\Catalog\Models\BodyType;
 use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\CarModel;
@@ -11,12 +12,15 @@ use App\Domain\Catalog\Models\ListingCondition;
 use App\Domain\Catalog\Models\Transmission;
 use App\Domain\Geo\Models\Area;
 use App\Domain\Geo\Models\Governorate;
-use App\Domain\Listings\Enums\ListingStatus;
 use App\Domain\Listings\Models\Listing;
 use App\Domain\Media\Enums\ImageProcessingStatus;
 
 class ListingSubmissionValidator
 {
+    public function __construct(
+        private readonly SettingsService $settings,
+    ) {}
+
     /**
      * @return array<string, array<int, string>>
      */
@@ -114,8 +118,9 @@ class ListingSubmissionValidator
         }
 
         $readyImages = $listing->images->where('processing_status', ImageProcessingStatus::Ready);
-        $min = (int) config('listings.limits.images_min', 5);
-        $max = (int) config('listings.limits.images_max', 15);
+        $limits = $this->settings->all();
+        $min = (int) ($limits['images_min'] ?? config('listings.limits.images_min', 5));
+        $max = (int) ($limits['images_max'] ?? config('listings.limits.images_max', 15));
 
         if ($readyImages->count() < $min) {
             $errors['images'][] = "يجب إضافة {$min} صور جاهزة على الأقل قبل إرسال الإعلان للمراجعة.";

@@ -24,8 +24,7 @@ class ModerateListingAction
         private readonly AnalyticsRecorder $analytics,
         private readonly SettingsService $settings,
         private readonly NotificationService $notifications,
-    ) {
-    }
+    ) {}
 
     public function approve(Listing $listing, Admin $admin, ?int $expectedVersion = null): Listing
     {
@@ -68,7 +67,7 @@ class ModerateListingAction
             }
 
             if (! $locked->status->canTransitionTo($to)) {
-                throw new InvalidStatusTransitionException();
+                throw new InvalidStatusTransitionException;
             }
 
             $before = [

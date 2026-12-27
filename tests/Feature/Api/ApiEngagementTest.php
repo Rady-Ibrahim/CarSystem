@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Domain\Admin\Services\SettingsService;
+use App\Domain\Analytics\Models\AnalyticsEvent;
 use App\Domain\Auth\Models\User;
 use App\Domain\Listings\Enums\ListingStatus;
 use App\Domain\Notifications\Notifications\ListingStatusChangedNotification;
@@ -222,7 +223,7 @@ class ApiEngagementTest extends TestCase
             'listing_id' => $listing->id,
         ]);
 
-        $event = \App\Domain\Analytics\Models\AnalyticsEvent::query()->where('event_name', 'listing_viewed')->firstOrFail();
+        $event = AnalyticsEvent::query()->where('event_name', 'listing_viewed')->firstOrFail();
         $this->assertArrayNotHasKey('phone', $event->properties);
         $this->assertSame('home', $event->properties['source']);
 

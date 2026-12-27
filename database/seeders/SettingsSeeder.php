@@ -18,6 +18,7 @@ class SettingsSeeder extends Seeder
             ['image_max_mb', 10, 'media', 'أقصى حجم للصورة بالميجابايت'],
             ['listing_ttl_days', 30, 'listings', 'مدة صلاحية الإعلان المنشور بالأيام'],
             ['otp_ttl_seconds', 300, 'otp', 'مدة صلاحية رمز التحقق بالثواني'],
+            ['otp_max_attempts', 5, 'otp', 'الحد الأقصى لمحاولات التحقق الخاطئة للرمز'],
             ['otp_cooldown_seconds', 60, 'otp', 'فترة الانتظار بين طلبات الرمز'],
             ['otp_hourly_limit', 5, 'otp', 'حد طلبات الرمز في الساعة للهاتف'],
             ['otp_daily_limit', 10, 'otp', 'حد طلبات الرمز اليومي للهاتف'],

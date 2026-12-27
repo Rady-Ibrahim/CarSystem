@@ -19,7 +19,7 @@ Route::get('/health', function () {
 
     try {
         DB::select('SELECT 1');
-    } catch (\Throwable) {
+    } catch (Throwable) {
         $db = false;
     }
 

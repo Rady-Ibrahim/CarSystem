@@ -2,12 +2,10 @@
 
 namespace Tests\Feature\Console;
 
-use App\Domain\Auth\Models\OtpCode;
 use App\Domain\Auth\Models\User;
 use App\Domain\Engagement\Models\Favourite;
 use App\Domain\Engagement\Models\Report;
 use App\Domain\Listings\Enums\ListingStatus;
-use App\Domain\Listings\Models\Listing;
 use App\Domain\Media\Enums\ImageProcessingStatus;
 use App\Domain\Media\Models\ListingImage;
 use Illuminate\Foundation\Testing\RefreshDatabase;

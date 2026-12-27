@@ -2,6 +2,7 @@
 
 namespace App\Domain\Media\Services;
 
+use App\Domain\Admin\Services\SettingsService;
 use App\Domain\Listings\Enums\ListingStatus;
 use App\Domain\Listings\Exceptions\InvalidStatusTransitionException;
 use App\Domain\Listings\Models\Listing;
@@ -21,8 +22,8 @@ class ImagePipeline
         private readonly ImageProcessor $processor,
         private readonly MediaStorage $storage,
         private readonly ListingWorkflow $workflow,
-    ) {
-    }
+        private readonly SettingsService $settings,
+    ) {}
 
     public function upload(Listing $listing, UploadedFile $file): ListingImage
     {
@@ -32,10 +33,11 @@ class ImagePipeline
             $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
 
             if (! $locked->status->allowsImageChanges()) {
-                throw new InvalidStatusTransitionException();
+                throw new InvalidStatusTransitionException;
             }
 
-            $max = (int) config('listings.limits.images_max', 15);
+            $limits = $this->settings->all();
+            $max = (int) ($limits['images_max'] ?? config('listings.limits.images_max', 15));
             $count = ListingImage::query()->where('listing_id', $locked->id)->count();
 
             if ($count >= $max) {
@@ -153,7 +155,7 @@ class ImagePipeline
             $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
 
             if (! $locked->status->allowsImageChanges()) {
-                throw new InvalidStatusTransitionException();
+                throw new InvalidStatusTransitionException;
             }
 
             $images = ListingImage::query()
@@ -186,7 +188,7 @@ class ImagePipeline
             $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
 
             if (! $locked->status->allowsImageChanges()) {
-                throw new InvalidStatusTransitionException();
+                throw new InvalidStatusTransitionException;
             }
 
             $fresh = ListingImage::query()
@@ -225,7 +227,7 @@ class ImagePipeline
             $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
 
             if (! $locked->status->allowsImageChanges()) {
-                throw new InvalidStatusTransitionException();
+                throw new InvalidStatusTransitionException;
             }
 
             $fresh = ListingImage::query()

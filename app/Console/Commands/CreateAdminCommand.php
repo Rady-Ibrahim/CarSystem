@@ -73,7 +73,7 @@ class CreateAdminCommand extends Command
             return self::FAILURE;
         }
 
-        $admin = $existing ?? new Admin();
+        $admin = $existing ?? new Admin;
         $attributes = [
             'name' => $name,
             'email' => $email,

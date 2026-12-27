@@ -20,7 +20,7 @@ class AppServiceProvider extends ServiceProvider
             $driver = (string) config('otp.sms_driver', 'log');
 
             if ($driver === 'log') {
-                return new LogSmsSender();
+                return new LogSmsSender;
             }
 
             return $this->app->make($driver);
@@ -28,8 +28,8 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->bind(PushSender::class, function (): PushSender {
             return config('notifications.push_driver', 'log') === 'fcm'
-                ? new FcmPushSender()
-                : new LogPushSender();
+                ? new FcmPushSender
+                : new LogPushSender;
         });
     }
 

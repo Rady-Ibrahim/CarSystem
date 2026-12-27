@@ -16,8 +16,7 @@ class ListingStatusChangedNotification extends Notification
         public readonly ?string $status = null,
         public readonly ?string $reasonCode = null,
         public readonly string $category = 'listing',
-    ) {
-    }
+    ) {}
 
     /**
      * @return array<int, string>

@@ -82,8 +82,9 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
 
             Route::get('admins', [AdminController::class, 'index'])->name('admins.index');
             Route::post('admins', [AdminController::class, 'store'])->name('admins.store');
-            Route::post('admins/{admin}/toggle', [AdminController::class, 'toggle'])->name('admins.toggle');
-            Route::put('admins/{admin}/role', [AdminController::class, 'updateRole'])->name('admins.update-role');
+            Route::patch('admins/{admin}', [AdminController::class, 'update'])->whereNumber('admin')->name('admins.update');
+            Route::post('admins/{admin}/toggle', [AdminController::class, 'toggle'])->whereNumber('admin')->name('admins.toggle');
+            Route::put('admins/{admin}/role', [AdminController::class, 'updateRole'])->whereNumber('admin')->name('admins.update-role');
         });
     });
 });

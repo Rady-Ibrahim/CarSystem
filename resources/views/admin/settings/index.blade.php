@@ -11,6 +11,10 @@
             @endunless
         </header>
 
+        <div class="alert alert-warning">
+            المراجعة اليدوية للإعلانات إلزامية ولا يمكن تعطيلها. تغيير الحدود يسري فوراً بعد الحفظ ويُسجَّل في سجل التدقيق.
+        </div>
+
         <form method="POST" action="{{ route('admin.settings.update') }}" class="form-grid">
             @csrf
             @method('PUT')

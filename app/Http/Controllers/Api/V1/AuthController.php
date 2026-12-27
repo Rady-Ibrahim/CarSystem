@@ -9,7 +9,6 @@ use App\Domain\Auth\Actions\VerifyOtpAction;
 use App\Domain\Auth\Enums\OtpPurpose;
 use App\Domain\Auth\Models\DeviceToken;
 use App\Domain\Auth\Services\OtpService;
-use App\Domain\Shared\Exceptions\DomainException;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Auth\RequestOtpRequest;

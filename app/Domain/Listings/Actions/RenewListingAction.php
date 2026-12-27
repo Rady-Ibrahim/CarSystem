@@ -17,8 +17,7 @@ class RenewListingAction
     public function __construct(
         private readonly ListingSubmissionValidator $validator,
         private readonly ListingWorkflow $workflow,
-    ) {
-    }
+    ) {}
 
     public function execute(Listing $listing, User $user): Listing
     {
@@ -26,7 +25,7 @@ class RenewListingAction
             $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== ListingStatus::Expired) {
-                throw new InvalidStatusTransitionException();
+                throw new InvalidStatusTransitionException;
             }
 
             $errors = $this->validator->errors($locked);

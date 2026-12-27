@@ -10,9 +10,7 @@ use App\Domain\Shared\Exceptions\DomainException;
 
 class RevealSensitiveAction
 {
-    public function __construct(private readonly AuditLogger $audit)
-    {
-    }
+    public function __construct(private readonly AuditLogger $audit) {}
 
     /**
      * @return array{phone: ?string, plate_number: ?string, vin: ?string}

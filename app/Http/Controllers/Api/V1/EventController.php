@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Analytics\Services\AnalyticsRecorder;
+use App\Domain\Listings\Models\Listing;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -34,11 +36,11 @@ class EventController extends Controller
         $accepted = 0;
 
         foreach ($events as $event) {
-            $occurredAt = \Carbon\CarbonImmutable::parse($event['occurred_at']);
+            $occurredAt = CarbonImmutable::parse($event['occurred_at']);
             $listingId = null;
 
             if (isset($event['properties']['listing_id']) && is_string($event['properties']['listing_id'])) {
-                $listingId = \App\Domain\Listings\Models\Listing::query()
+                $listingId = Listing::query()
                     ->where('public_id', $event['properties']['listing_id'])
                     ->value('id');
                 unset($event['properties']['listing_id']);

@@ -8,8 +8,9 @@ use App\Http\Middleware\EnsureAdminActive;
 use App\Http\Middleware\EnsureAdminRole;
 use App\Http\Middleware\ForceJson;
 use App\Http\Middleware\RequestId;
-use Illuminate\Auth\AuthenticationException;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -32,6 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withCommands()
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(RequestId::class);
+        $middleware->append(SecurityHeaders::class);
         $middleware->api(prepend: [ForceJson::class]);
         $middleware->redirectGuestsTo(fn () => route('admin.login'));
 

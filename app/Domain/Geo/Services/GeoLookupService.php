@@ -2,12 +2,12 @@
 
 namespace App\Domain\Geo\Services;
 
-use App\Domain\Catalog\Models\ListingCondition;
 use App\Domain\Catalog\Models\BodyType;
 use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\CarModel;
 use App\Domain\Catalog\Models\Color;
 use App\Domain\Catalog\Models\FuelType;
+use App\Domain\Catalog\Models\ListingCondition;
 use App\Domain\Catalog\Models\Transmission;
 use App\Domain\Catalog\Services\CatalogCache;
 use App\Domain\Geo\Models\Area;
@@ -19,9 +19,7 @@ class GeoLookupService
 {
     private const TTL_SECONDS = 3600;
 
-    public function __construct(private readonly CatalogCache $cache)
-    {
-    }
+    public function __construct(private readonly CatalogCache $cache) {}
 
     /**
      * @return array<int, array<string, mixed>>

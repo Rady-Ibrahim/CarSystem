@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Api\V1;
 
 use App\Domain\Listings\Models\Listing;
+use App\Domain\Media\Enums\ImageProcessingStatus;
 use App\Domain\Shared\Support\ApiResponse;
 use Illuminate\Http\Request;
 
@@ -19,7 +20,7 @@ class ListingDetailResource extends ListingCardResource
         $base = parent::toArray($request);
 
         $images = $this->relationLoaded('images')
-            ? $this->images->where('processing_status', \App\Domain\Media\Enums\ImageProcessingStatus::Ready)->values()
+            ? $this->images->where('processing_status', ImageProcessingStatus::Ready)->values()
             : collect();
 
         $seller = $this->relationLoaded('user') ? $this->user : null;

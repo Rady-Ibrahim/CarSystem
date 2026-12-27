@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Domain\Catalog\Models\CarModel;
+use App\Domain\Geo\Models\Area;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ListingRequest extends FormRequest
@@ -59,7 +61,7 @@ class ListingRequest extends FormRequest
             $modelId = $data['model_id'] ?? null;
 
             if ($brandId !== null && $modelId !== null) {
-                $model = \App\Domain\Catalog\Models\CarModel::query()->find($modelId);
+                $model = CarModel::query()->find($modelId);
                 if (! $model || (int) $model->brand_id !== (int) $brandId) {
                     $validator->errors()->add('model_id', 'الموديل المختار لا يتبع الماركة.');
                 }
@@ -69,7 +71,7 @@ class ListingRequest extends FormRequest
             $areaId = $data['area_id'] ?? null;
 
             if ($govId !== null && $areaId !== null) {
-                $area = \App\Domain\Geo\Models\Area::query()->find($areaId);
+                $area = Area::query()->find($areaId);
                 if (! $area || (int) $area->governorate_id !== (int) $govId) {
                     $validator->errors()->add('area_id', 'المنطقة المختارة لا تتبع المحافظة.');
                 }

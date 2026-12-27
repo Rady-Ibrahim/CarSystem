@@ -12,9 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 class DeleteListingAction
 {
-    public function __construct(private readonly ListingWorkflow $workflow)
-    {
-    }
+    public function __construct(private readonly ListingWorkflow $workflow) {}
 
     public function execute(Listing $listing, User $user): void
     {
@@ -22,7 +20,7 @@ class DeleteListingAction
             $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->status === ListingStatus::Deleted) {
-                throw new InvalidStatusTransitionException();
+                throw new InvalidStatusTransitionException;
             }
 
             $this->workflow->transition(

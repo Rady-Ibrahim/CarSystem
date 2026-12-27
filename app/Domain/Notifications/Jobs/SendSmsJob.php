@@ -53,11 +53,13 @@ class SendSmsJob implements ShouldQueue
 
         if ($user === null || ! $user->isActive()) {
             $this->finish($delivery, 'skipped', 'user_inactive');
+
             return;
         }
 
         if (! is_string($user->phone) || $user->phone === '') {
             $this->finish($delivery, 'skipped', 'missing_phone');
+
             return;
         }
 

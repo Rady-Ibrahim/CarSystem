@@ -15,8 +15,7 @@ class UpdateListingAction
     public function __construct(
         private readonly SearchTextBuilder $searchText,
         private readonly ListingWorkflow $workflow,
-    ) {
-    }
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -27,7 +26,7 @@ class UpdateListingAction
             $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
 
             if (! $locked->status->isEditableByOwner()) {
-                throw new InvalidStatusTransitionException();
+                throw new InvalidStatusTransitionException;
             }
 
             $allowed = array_merge(

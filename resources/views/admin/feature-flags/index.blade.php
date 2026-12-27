@@ -7,6 +7,9 @@
         <header class="panel-head">
             <h2>مفاتيح الميزات</h2>
         </header>
+        <div class="alert alert-warning">
+            ميزة قطع الغيار (spare_parts_enabled) خاصة بالمرحلة 2 — غير متاحة حالياً. تفعيلها لا يضيف أي واجهات أو مسارات في المرحلة الحالية.
+        </div>
         <div class="table-wrap">
             <table class="table">
                 <thead>
@@ -21,7 +24,12 @@
                 @forelse($flags as $flag)
                     <tr>
                         <td dir="ltr"><code>{{ $flag->key }}</code></td>
-                        <td>{{ $flag->description ?? '—' }}</td>
+                        <td>
+                            {{ $flag->description ?? '—' }}
+                            @if($flag->key === 'spare_parts_enabled')
+                                <span class="badge badge-danger">المرحلة 2 — غير متاحة</span>
+                            @endif
+                        </td>
                         <td>
                             <span class="badge badge-{{ $flag->is_enabled ? 'published' : 'deleted' }}">{{ $flag->is_enabled ? 'مفعّلة' : 'معطّلة' }}</span>
                         </td>

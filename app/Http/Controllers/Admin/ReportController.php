@@ -9,8 +9,8 @@ use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class ReportController extends Controller
 {

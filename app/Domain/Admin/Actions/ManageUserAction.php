@@ -11,9 +11,7 @@ use App\Domain\Shared\Exceptions\DomainException;
 
 class ManageUserAction
 {
-    public function __construct(private readonly AuditLogger $audit)
-    {
-    }
+    public function __construct(private readonly AuditLogger $audit) {}
 
     public function suspend(User $user, Admin $admin): User
     {

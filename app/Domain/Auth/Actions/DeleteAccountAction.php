@@ -27,8 +27,7 @@ class DeleteAccountAction
     public function __construct(
         private readonly OtpService $otp,
         private readonly ListingWorkflow $workflow,
-    ) {
-    }
+    ) {}
 
     public function execute(User $user, string $code, ?string $ip = null): void
     {

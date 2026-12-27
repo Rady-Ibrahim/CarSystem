@@ -21,7 +21,9 @@ use App\Domain\Listings\Enums\ListingType;
 use App\Domain\Listings\Models\Listing;
 use App\Domain\Media\Enums\ImageProcessingStatus;
 use App\Domain\Media\Models\ListingImage;
+use App\Domain\Search\SearchTextBuilder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 trait BuildsListings
 {
@@ -72,7 +74,7 @@ trait BuildsListings
     {
         $attributes = array_merge($this->validPayload(), $overrides);
 
-        $listing = new Listing();
+        $listing = new Listing;
         $listing->user_id = $owner->id;
         $listing->type = ListingType::Car;
         $listing->status = $status;
@@ -94,7 +96,7 @@ trait BuildsListings
             $listing->submitted_at = now();
         }
 
-        app(\App\Domain\Search\SearchTextBuilder::class)->apply($listing);
+        app(SearchTextBuilder::class)->apply($listing);
 
         $listing->save();
 
@@ -109,7 +111,7 @@ trait BuildsListings
         $images = collect();
 
         for ($i = 0; $i < $count; $i++) {
-            $publicId = (string) \Illuminate\Support\Str::ulid();
+            $publicId = (string) Str::ulid();
             $images->push(ListingImage::query()->create([
                 'listing_id' => $listing->id,
                 'disk' => 'public',

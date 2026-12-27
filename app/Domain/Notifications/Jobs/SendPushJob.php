@@ -2,9 +2,9 @@
 
 namespace App\Domain\Notifications\Jobs;
 
+use App\Domain\Admin\Services\FeatureFlagService;
 use App\Domain\Auth\Models\DeviceToken;
 use App\Domain\Auth\Models\User;
-use App\Domain\Admin\Services\FeatureFlagService;
 use App\Domain\Notifications\Exceptions\InvalidDeviceTokenException;
 use App\Domain\Notifications\Models\NotificationDelivery;
 use App\Domain\Notifications\Services\PushSender;
@@ -62,16 +62,19 @@ class SendPushJob implements ShouldQueue
 
         if ($user === null || ! $user->isActive()) {
             $this->finish($delivery, 'skipped', 'user_inactive');
+
             return;
         }
 
         if (! $features->enabled('push_notifications_enabled')) {
             $this->finish($delivery, 'skipped', 'feature_disabled');
+
             return;
         }
 
         if (! $user->push_enabled) {
             $this->finish($delivery, 'skipped', 'push_disabled');
+
             return;
         }
 
@@ -82,6 +85,7 @@ class SendPushJob implements ShouldQueue
 
         if ($devices->isEmpty()) {
             $this->finish($delivery, 'skipped', 'no_active_devices');
+
             return;
         }
 
@@ -115,6 +119,7 @@ class SendPushJob implements ShouldQueue
         if ($sent > 0) {
             $delivery->provider_message_id = $providerMessageId;
             $this->finish($delivery, 'sent', null);
+
             return;
         }
 

@@ -22,6 +22,5 @@ class ListingTransitioned
         public readonly ?int $actorId = null,
         public readonly ?string $reasonCode = null,
         public readonly array $metadata = [],
-    ) {
-    }
+    ) {}
 }

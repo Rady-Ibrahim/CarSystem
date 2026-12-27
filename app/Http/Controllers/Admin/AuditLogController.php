@@ -7,6 +7,7 @@ use App\Domain\Auth\Models\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -14,15 +15,7 @@ class AuditLogController extends Controller
 {
     public function index(Request $request): View
     {
-        $filters = $request->validate([
-            'admin_id' => ['sometimes', 'nullable', 'integer'],
-            'action' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'entity_type' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'entity_id' => ['sometimes', 'nullable', 'string', 'max:64'],
-            'from' => ['sometimes', 'nullable', 'date'],
-            'to' => ['sometimes', 'nullable', 'date'],
-            'page' => ['sometimes', 'integer', 'min:1'],
-        ]);
+        $filters = $this->filters($request, true);
 
         $logs = $this->query($filters)->paginate(30)->withQueryString();
 
@@ -35,14 +28,7 @@ class AuditLogController extends Controller
 
     public function export(Request $request): StreamedResponse
     {
-        $filters = $request->validate([
-            'admin_id' => ['sometimes', 'nullable', 'integer'],
-            'action' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'entity_type' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'entity_id' => ['sometimes', 'nullable', 'string', 'max:64'],
-            'from' => ['sometimes', 'nullable', 'date'],
-            'to' => ['sometimes', 'nullable', 'date'],
-        ]);
+        $filters = $this->filters($request, false);
 
         return response()->streamDownload(function () use ($filters): void {
             $out = fopen('php://output', 'w');
@@ -72,6 +58,41 @@ class AuditLogController extends Controller
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private function filters(Request $request, bool $withPage): array
+    {
+        $rules = [
+            'admin_id' => ['sometimes', 'nullable', 'integer'],
+            'action' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'entity_type' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'entity_id' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'date_from' => ['sometimes', 'nullable', 'date'],
+            'date_to' => ['sometimes', 'nullable', 'date'],
+            'from' => ['sometimes', 'nullable', 'date'],
+            'to' => ['sometimes', 'nullable', 'date'],
+        ];
+
+        if ($withPage) {
+            $rules['page'] = ['sometimes', 'integer', 'min:1'];
+        }
+
+        $filters = $request->validate($rules);
+
+        $filters['date_from'] = $filters['date_from'] ?? $filters['from'] ?? null;
+        $filters['date_to'] = $filters['date_to'] ?? $filters['to'] ?? null;
+        unset($filters['from'], $filters['to']);
+
+        if (! empty($filters['date_from']) && ! empty($filters['date_to']) && $filters['date_from'] > $filters['date_to']) {
+            throw ValidationException::withMessages([
+                'date_to' => ['تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.'],
+            ]);
+        }
+
+        return $filters;
+    }
+
+    /**
      * @param  array<string, mixed>  $filters
      */
     private function query(array $filters): Builder
@@ -90,11 +111,11 @@ class AuditLogController extends Controller
         if (! empty($filters['entity_id'])) {
             $query->where('entity_id', $filters['entity_id']);
         }
-        if (! empty($filters['from'])) {
-            $query->where('created_at', '>=', $filters['from'].' 00:00:00');
+        if (! empty($filters['date_from'])) {
+            $query->whereDate('created_at', '>=', $filters['date_from']);
         }
-        if (! empty($filters['to'])) {
-            $query->where('created_at', '<=', $filters['to'].' 23:59:59');
+        if (! empty($filters['date_to'])) {
+            $query->whereDate('created_at', '<=', $filters['date_to']);
         }
 
         return $query->orderByDesc('id');

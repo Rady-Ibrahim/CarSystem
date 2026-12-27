@@ -19,8 +19,7 @@ class SubmitListingAction
         private readonly ListingSubmissionValidator $validator,
         private readonly ListingWorkflow $workflow,
         private readonly SearchTextBuilder $searchText,
-    ) {
-    }
+    ) {}
 
     public function execute(Listing $listing, User $user): Listing
     {
@@ -28,7 +27,7 @@ class SubmitListingAction
             $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
 
             if (! in_array($locked->status, [ListingStatus::Draft, ListingStatus::Rejected, ListingStatus::Expired], true)) {
-                throw new InvalidStatusTransitionException();
+                throw new InvalidStatusTransitionException;
             }
 
             $this->searchText->apply($locked);

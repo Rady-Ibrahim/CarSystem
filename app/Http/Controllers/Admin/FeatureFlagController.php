@@ -8,6 +8,7 @@ use App\Domain\Admin\Services\FeatureFlagService;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class FeatureFlagController extends Controller
@@ -22,16 +23,24 @@ class FeatureFlagController extends Controller
 
     public function update(Request $request, string $key, FeatureFlagService $service, AuditLogger $audit): RedirectResponse
     {
+        $admin = $request->user('admin');
+
+        abort_unless($admin !== null && $admin->isSuperAdmin(), 403);
+
         $data = $request->validate([
             'is_enabled' => ['required', 'boolean'],
         ]);
 
         $flag = FeatureFlag::query()->where('key', $key)->firstOrFail();
-        $before = ['is_enabled' => $flag->is_enabled];
-        $admin = $request->user('admin');
+        $before = ['is_enabled' => (bool) $flag->is_enabled];
+        $enabled = (bool) $data['is_enabled'];
 
-        $service->set($key, (bool) $data['is_enabled'], $admin->id, $flag->description);
-        $audit->log('feature_flag.updated', $flag, $before, ['is_enabled' => (bool) $data['is_enabled']], [], $admin);
+        DB::transaction(function () use ($service, $audit, $flag, $key, $enabled, $before, $admin): void {
+            $service->set($key, $enabled, $admin->id, $flag->description);
+            $audit->log('feature_flag.updated', $flag, $before, ['is_enabled' => $enabled], [], $admin);
+        });
+
+        $service->flush();
 
         return back()->with('status', 'تم تحديث الميزة.');
     }

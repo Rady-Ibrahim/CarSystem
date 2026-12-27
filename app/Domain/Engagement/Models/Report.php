@@ -2,6 +2,8 @@
 
 namespace App\Domain\Engagement\Models;
 
+use App\Domain\Auth\Models\Admin;
+use App\Domain\Auth\Models\User;
 use App\Domain\Listings\Models\Listing;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -33,11 +35,11 @@ class Report extends Model
 
     public function reporter(): BelongsTo
     {
-        return $this->belongsTo(\App\Domain\Auth\Models\User::class, 'reporter_user_id');
+        return $this->belongsTo(User::class, 'reporter_user_id');
     }
 
     public function reviewer(): BelongsTo
     {
-        return $this->belongsTo(\App\Domain\Auth\Models\Admin::class, 'reviewed_by_admin_id');
+        return $this->belongsTo(Admin::class, 'reviewed_by_admin_id');
     }
 }

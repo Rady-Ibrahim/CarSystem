@@ -2,12 +2,11 @@
 
 namespace App\Domain\Auth\Actions;
 
-use App\Domain\Auth\Enums\OtpPurpose;
-use App\Domain\Auth\Services\TokenService;
-use App\Domain\Auth\Models\DeviceToken;
-use App\Domain\Auth\Models\User;
-use App\Domain\Auth\Services\OtpService;
 use App\Domain\Analytics\Services\AnalyticsRecorder;
+use App\Domain\Auth\Enums\OtpPurpose;
+use App\Domain\Auth\Models\DeviceToken;
+use App\Domain\Auth\Services\OtpService;
+use App\Domain\Auth\Services\TokenService;
 
 class VerifyOtpAction
 {
@@ -15,8 +14,7 @@ class VerifyOtpAction
         private readonly OtpService $otp,
         private readonly TokenService $tokens,
         private readonly AnalyticsRecorder $analytics,
-    ) {
-    }
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data

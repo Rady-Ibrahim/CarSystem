@@ -2,14 +2,16 @@
 
 namespace App\Domain\Auth\Services;
 
+use App\Domain\Admin\Services\SettingsService;
+use App\Domain\Analytics\Services\AnalyticsRecorder;
 use App\Domain\Auth\Enums\OtpPurpose;
 use App\Domain\Auth\Enums\UserStatus;
 use App\Domain\Auth\Models\OtpCode;
 use App\Domain\Auth\Models\User;
-use App\Domain\Analytics\Services\AnalyticsRecorder;
 use App\Domain\Shared\Enums\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 
 class OtpService
@@ -17,25 +19,29 @@ class OtpService
     public function __construct(
         private readonly SmsSender $sms,
         private readonly AnalyticsRecorder $analytics,
-    ) {
-    }
+        private readonly SettingsService $settings,
+    ) {}
 
     public function request(string $rawPhone, OtpPurpose $purpose, ?string $ip = null, ?int $userId = null): void
     {
         $phone = $this->normalizeOrFail($rawPhone);
         $now = now();
         $isDelete = $purpose === OtpPurpose::DeleteAccount;
-        $cooldown = $isDelete ? (int) config('otp.delete_cooldown_seconds', 60) : (int) config('otp.cooldown_seconds', 60);
-        $hourly = $isDelete ? (int) config('otp.delete_hourly_limit', 3) : (int) config('otp.hourly_limit', 5);
-        $daily = (int) config('otp.daily_limit', 10);
-        $ipHourly = (int) config('otp.ip_hourly_limit', 30);
+        $cooldown = $isDelete
+            ? $this->limit('delete_otp_cooldown_seconds', (int) config('otp.delete_cooldown_seconds', 60))
+            : $this->limit('otp_cooldown_seconds', (int) config('otp.cooldown_seconds', 60));
+        $hourly = $isDelete
+            ? $this->limit('delete_otp_hourly_limit', (int) config('otp.delete_hourly_limit', 3))
+            : $this->limit('otp_hourly_limit', (int) config('otp.hourly_limit', 5));
+        $daily = $this->limit('otp_daily_limit', (int) config('otp.daily_limit', 10));
+        $ipHourly = $this->limit('otp_ip_hourly_limit', (int) config('otp.ip_hourly_limit', 30));
         $ipHash = $this->ipHash($ip);
 
         $code = $this->generateCode();
         $codeHash = $this->hashCode($code);
         $ttl = $isDelete
-            ? (int) config('otp.delete_ttl_seconds', (int) config('otp.ttl_seconds', 300))
-            : (int) config('otp.ttl_seconds', 300);
+            ? $this->limit('delete_otp_ttl_seconds', (int) config('otp.delete_ttl_seconds', (int) config('otp.ttl_seconds', 300)))
+            : $this->limit('otp_ttl_seconds', (int) config('otp.ttl_seconds', 300));
 
         DB::transaction(function () use ($phone, $purpose, $now, $cooldown, $hourly, $daily, $ipHourly, $ipHash, $codeHash, $ttl): void {
             $latest = OtpCode::query()
@@ -128,7 +134,7 @@ class OtpService
         $this->sms->send($phone, $message);
 
         if (config('otp.log_codes') && ! app()->isProduction()) {
-            \Illuminate\Support\Facades\Log::debug('[OTP-DEV] code generated', ['purpose' => $purpose->value, 'code' => $code]);
+            Log::debug('[OTP-DEV] code generated', ['purpose' => $purpose->value, 'code' => $code]);
         }
 
         $this->analytics->record('user_otp_requested', $userId, properties: ['purpose' => $purpose->value]);
@@ -153,7 +159,7 @@ class OtpService
 
         RateLimiter::hit($key, $window);
 
-        $maxAttempts = (int) config('otp.max_attempts', 5);
+        $maxAttempts = $this->limit('otp_max_attempts', (int) config('otp.max_attempts', 5));
 
         $result = DB::transaction(function () use ($phone, $code, $purpose, $name, $maxAttempts): array {
             $otp = OtpCode::query()
@@ -270,6 +276,13 @@ class OtpService
         }
 
         return hash_hmac('sha256', $ip, (string) config('app.key'));
+    }
+
+    private function limit(string $key, int $default): int
+    {
+        $all = $this->settings->all();
+
+        return array_key_exists($key, $all) ? (int) $all[$key] : $default;
     }
 
     private function generateCode(): string

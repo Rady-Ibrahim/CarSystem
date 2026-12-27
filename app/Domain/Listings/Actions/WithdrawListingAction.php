@@ -12,9 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 class WithdrawListingAction
 {
-    public function __construct(private readonly ListingWorkflow $workflow)
-    {
-    }
+    public function __construct(private readonly ListingWorkflow $workflow) {}
 
     public function execute(Listing $listing, User $user): Listing
     {
@@ -22,7 +20,7 @@ class WithdrawListingAction
             $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== ListingStatus::Pending) {
-                throw new InvalidStatusTransitionException();
+                throw new InvalidStatusTransitionException;
             }
 
             return $this->workflow->transition(

@@ -2,21 +2,22 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Domain\Analytics\Services\AnalyticsRecorder;
 use App\Domain\Admin\Services\SettingsService;
+use App\Domain\Analytics\Services\AnalyticsRecorder;
+use App\Domain\Auth\Models\User;
 use App\Domain\Engagement\Models\ContactEvent;
 use App\Domain\Listings\Models\Listing;
-use App\Domain\Auth\Models\User;
 use App\Domain\Shared\Enums\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Domain\Shared\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class ContactController extends Controller
 {
-    public function store(Request $request, string $listing, SettingsService $settings, AnalyticsRecorder $analytics): \Illuminate\Http\JsonResponse
+    public function store(Request $request, string $listing, SettingsService $settings, AnalyticsRecorder $analytics): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();

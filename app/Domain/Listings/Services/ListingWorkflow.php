@@ -14,9 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 class ListingWorkflow
 {
-    public function __construct(private readonly SettingsService $settings)
-    {
-    }
+    public function __construct(private readonly SettingsService $settings) {}
 
     /**
      * @param  array<string, mixed>  $metadata
@@ -35,7 +33,7 @@ class ListingWorkflow
             $from = $listing->status;
 
             if (! $from->canTransitionTo($to)) {
-                throw new InvalidStatusTransitionException();
+                throw new InvalidStatusTransitionException;
             }
 
             if ($to === ListingStatus::Rejected && ($reasonCode === null || trim($reasonCode) === '')) {

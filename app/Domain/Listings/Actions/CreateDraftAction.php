@@ -14,9 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 class CreateDraftAction
 {
-    public function __construct(private readonly SearchTextBuilder $searchText)
-    {
-    }
+    public function __construct(private readonly SearchTextBuilder $searchText) {}
 
     /**
      * @param  array<string, mixed>  $data

@@ -4,6 +4,7 @@ namespace Tests\Feature\Api;
 
 use App\Domain\Auth\Models\User;
 use App\Domain\Listings\Enums\ListingStatus;
+use App\Domain\Listings\Models\Listing;
 use App\Domain\Media\Models\ListingImage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\BuildsListings;
@@ -35,7 +36,7 @@ class ApiMyListingTest extends TestCase
         $publicId = $create->json('data.id');
         $this->assertNotEmpty($publicId);
 
-        $listing = \App\Domain\Listings\Models\Listing::query()->where('public_id', $publicId)->firstOrFail();
+        $listing = Listing::query()->where('public_id', $publicId)->firstOrFail();
         $this->assertSame('draft', $listing->status->value);
         $this->assertStringNotContainsString('ABC1234', $create->getContent());
 
@@ -97,7 +98,7 @@ class ApiMyListingTest extends TestCase
             ->assertStatus(201)
             ->json('data.id');
 
-        $listing = \App\Domain\Listings\Models\Listing::query()->where('public_id', $publicId)->firstOrFail();
+        $listing = Listing::query()->where('public_id', $publicId)->firstOrFail();
         $this->makeReadyImages($listing, 5);
 
         $this->withHeaders($headers)
@@ -115,7 +116,7 @@ class ApiMyListingTest extends TestCase
             ->deleteJson('/api/v1/my/listings/'.$publicId)
             ->assertNoContent();
 
-        $fresh = \App\Domain\Listings\Models\Listing::withTrashed()->findOrFail($listing->id);
+        $fresh = Listing::withTrashed()->findOrFail($listing->id);
         $this->assertTrue($fresh->trashed());
         $this->assertSame('deleted', $fresh->status->value);
     }
