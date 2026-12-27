@@ -7,16 +7,21 @@ services:
     container_name: carsystem_app
     restart: unless-stopped
     working_dir: /var/www/html
+    env_file:
+      - .env
     volumes:
       - .:/var/www/html
       - carsystem_vendor:/var/www/html/vendor
       - carsystem_storage_framework:/var/www/html/storage/framework
+    depends_on:
+      redis:
+        condition: service_healthy
     networks:
       - carsystem_net
       - shared_db_net
 
   nginx:
-    image: nginx:alpine
+    image: nginx:1.27-alpine
     container_name: carsystem_nginx
     restart: unless-stopped
     ports:
@@ -31,9 +36,112 @@ services:
     networks:
       - carsystem_net
 
+  redis:
+    image: redis:7-alpine
+    container_name: carsystem_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - carsystem_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - carsystem_net
+
+  queue:
+    build:
+      context: ./docker/php
+      dockerfile: Dockerfile
+    image: carsystem-app:latest
+    container_name: carsystem_queue
+    restart: unless-stopped
+    working_dir: /var/www/html
+    env_file:
+      - .env
+    command: php artisan queue:work redis --queue=media,notifications,default --tries=3 --backoff=10 --sleep=2
+    volumes:
+      - .:/var/www/html
+      - carsystem_vendor:/var/www/html/vendor
+      - carsystem_storage_framework:/var/www/html/storage/framework
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - carsystem_net
+      - shared_db_net
+
+  scheduler:
+    build:
+      context: ./docker/php
+      dockerfile: Dockerfile
+    image: carsystem-app:latest
+    container_name: carsystem_scheduler
+    restart: unless-stopped
+    working_dir: /var/www/html
+    env_file:
+      - .env
+    command: php artisan schedule:work
+    volumes:
+      - .:/var/www/html
+      - carsystem_vendor:/var/www/html/vendor
+      - carsystem_storage_framework:/var/www/html/storage/framework
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - carsystem_net
+      - shared_db_net
+
+  minio:
+    image: minio/minio:latest
+    container_name: carsystem_minio
+    restart: unless-stopped
+    profiles: ["storage"]
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-carsystem}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-carsystem-secret}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - carsystem_minio_data:/data
+    networks:
+      - carsystem_net
+
+  db:
+    image: mysql:8.4
+    container_name: carsystem_mysql
+    restart: unless-stopped
+    profiles: ["local-db"]
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-carsystem}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root_password}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --ngram-token-size=2
+      - --innodb-ft-enable-stopword=0
+      - --sql-mode=STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
+    volumes:
+      - carsystem_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${DB_PASSWORD:-root_password}"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    networks:
+      - carsystem_net
+
 volumes:
   carsystem_vendor:
   carsystem_storage_framework:
+  carsystem_redis_data:
+  carsystem_minio_data:
+  carsystem_mysql_data:
 
 networks:
   carsystem_net:
