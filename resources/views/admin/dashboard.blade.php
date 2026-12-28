@@ -2,57 +2,167 @@
 
 @section('title', __('admin.dashboard.title'))
 
+@section('breadcrumbs')
+    <x-admin.breadcrumbs :items="[['label' => 'الرئيسية', 'url' => route('admin.dashboard')], ['label' => __('admin.dashboard.title')]]" />
+@endsection
+
 @section('content')
-    <div class="stat-grid">
-        <a class="stat-card stat-highlight" href="{{ route('admin.listings.index', ['status' => 'pending']) }}">
-            <span class="stat-label">{{ __('admin.dashboard.pending') }}</span>
-            <strong class="stat-value">{{ number_format($stats['pending']) }}</strong>
-            <small>اضغط لمراجعة طابور الانتظار</small>
-        </a>
-        <div class="stat-card">
-            <span class="stat-label">{{ __('admin.dashboard.published') }}</span>
-            <strong class="stat-value">{{ number_format($stats['published']) }}</strong>
+    <div class="page-head">
+        <div class="page-head-main">
+            <span class="page-eyebrow"><x-admin.icon name="sparkles" :size="14" /> نظرة سريعة</span>
+            <h2 class="page-title">نظرة عامة على المنصة</h2>
+            <p class="page-subtitle">تابع طابور المراجعة والبلاغات وحالة النظام من شاشة واحدة.</p>
         </div>
-        <a class="stat-card" href="{{ route('admin.reports.index') }}">
-            <span class="stat-label">{{ __('admin.dashboard.open_reports') }}</span>
-            <strong class="stat-value">{{ number_format($stats['open_reports']) }}</strong>
-        </a>
-        <div class="stat-card">
-            <span class="stat-label">{{ __('admin.dashboard.suspended') }}</span>
-            <strong class="stat-value">{{ number_format($stats['suspended']) }}</strong>
-        </div>
-        <div class="stat-card">
-            <span class="stat-label">{{ __('admin.dashboard.sold') }}</span>
-            <strong class="stat-value">{{ number_format($stats['sold']) }}</strong>
-        </div>
-        <div class="stat-card">
-            <span class="stat-label">{{ __('admin.dashboard.expired') }}</span>
-            <strong class="stat-value">{{ number_format($stats['expired']) }}</strong>
-        </div>
-        <div class="stat-card">
-            <span class="stat-label">مستخدمون جدد (7 أيام)</span>
-            <strong class="stat-value">{{ number_format($stats['users_new_7']) }}</strong>
-        </div>
-        <div class="stat-card">
-            <span class="stat-label">مستخدمون جدد (30 يوم)</span>
-            <strong class="stat-value">{{ number_format($stats['users_new_30']) }}</strong>
-        </div>
-        <div class="stat-card">
-            <span class="stat-label">صور قيد المعالجة</span>
-            <strong class="stat-value">{{ number_format($stats['images_processing']) }}</strong>
-            <small>فشل: {{ number_format($stats['images_failed']) }}</small>
-        </div>
-        @if($stats['imports_running'] > 0)
-            <div class="stat-card">
-                <span class="stat-label">عمليات استيراد قيد التنفيذ</span>
-                <strong class="stat-value">{{ number_format($stats['imports_running']) }}</strong>
+        @if($stats['pending'] > 0)
+            <div class="page-actions">
+                <a href="{{ route('admin.listings.index', ['status' => 'pending']) }}" class="btn btn-primary">
+                    <x-admin.icon name="clock" :size="16" />
+                    <span>ابدأ المراجعة</span>
+                </a>
             </div>
         @endif
     </div>
 
+    <div class="quick-grid">
+        <a class="quick-card tone-warning" href="{{ route('admin.listings.index', ['status' => 'pending']) }}">
+            <span class="quick-icon"><x-admin.icon name="clock" :size="21" /></span>
+            <span class="quick-body">
+                <span class="quick-label">{{ __('admin.dashboard.pending') }}</span>
+                <span class="quick-value">{{ number_format($stats['pending']) }}</span>
+                <span class="quick-hint">إعلانات بانتظار المراجعة الآن</span>
+            </span>
+            <span class="quick-arrow"><x-admin.icon name="chevron-left" :size="18" /></span>
+        </a>
+
+        <a class="quick-card tone-danger" href="{{ route('admin.reports.index') }}">
+            <span class="quick-icon"><x-admin.icon name="flag" :size="21" /></span>
+            <span class="quick-body">
+                <span class="quick-label">{{ __('admin.dashboard.open_reports') }}</span>
+                <span class="quick-value">{{ number_format($stats['open_reports']) }}</span>
+                <span class="quick-hint">بلاغات تحتاج إلى متابعة</span>
+            </span>
+            <span class="quick-arrow"><x-admin.icon name="chevron-left" :size="18" /></span>
+        </a>
+
+        @if($stats['images_processing'] > 0 || $stats['images_failed'] > 0)
+            <a class="quick-card tone-info" href="{{ route('admin.dashboard') }}">
+                <span class="quick-icon"><x-admin.icon name="image" :size="21" /></span>
+                <span class="quick-body">
+                    <span class="quick-label">صور قيد المعالجة</span>
+                    <span class="quick-value">{{ number_format($stats['images_processing']) }}</span>
+                    <span class="quick-hint">فشل: {{ number_format($stats['images_failed']) }}</span>
+                </span>
+            </a>
+        @endif
+
+        @if($stats['imports_running'] > 0)
+            <div class="quick-card tone-purple">
+                <span class="quick-icon"><x-admin.icon name="upload" :size="21" /></span>
+                <span class="quick-body">
+                    <span class="quick-label">عمليات استيراد قيد التنفيذ</span>
+                    <span class="quick-value">{{ number_format($stats['imports_running']) }}</span>
+                    <span class="quick-hint">تتم المعالجة في الخلفية</span>
+                </span>
+            </div>
+        @endif
+    </div>
+
+    <div class="section-stack">
+        <div class="section-header">
+            <h2>مؤشرات المنصة</h2>
+            <span class="muted">الأرقام محدّثة حسب بيانات النظام الحالية</span>
+        </div>
+        <div class="stat-grid">
+            <a class="stat-card stat-highlight tone-warning" href="{{ route('admin.listings.index', ['status' => 'pending']) }}">
+                <span class="stat-top">
+                    <span class="stat-label">{{ __('admin.dashboard.pending') }}</span>
+                    <span class="stat-icon"><x-admin.icon name="clock" :size="17" /></span>
+                </span>
+                <strong class="stat-value">{{ number_format($stats['pending']) }}</strong>
+                <span class="stat-hint">اضغط لمراجعة طابور الانتظار</span>
+            </a>
+            <div class="stat-card tone-success">
+                <span class="stat-top">
+                    <span class="stat-label">{{ __('admin.dashboard.published') }}</span>
+                    <span class="stat-icon"><x-admin.icon name="check-circle" :size="17" /></span>
+                </span>
+                <strong class="stat-value">{{ number_format($stats['published']) }}</strong>
+            </div>
+            <a class="stat-card tone-danger" href="{{ route('admin.reports.index') }}">
+                <span class="stat-top">
+                    <span class="stat-label">{{ __('admin.dashboard.open_reports') }}</span>
+                    <span class="stat-icon"><x-admin.icon name="flag" :size="17" /></span>
+                </span>
+                <strong class="stat-value">{{ number_format($stats['open_reports']) }}</strong>
+                <span class="stat-hint">بلاغات مفتوحة</span>
+            </a>
+            <div class="stat-card tone-purple">
+                <span class="stat-top">
+                    <span class="stat-label">{{ __('admin.dashboard.suspended') }}</span>
+                    <span class="stat-icon"><x-admin.icon name="ban" :size="17" /></span>
+                </span>
+                <strong class="stat-value">{{ number_format($stats['suspended']) }}</strong>
+            </div>
+            <div class="stat-card tone-info">
+                <span class="stat-top">
+                    <span class="stat-label">{{ __('admin.dashboard.sold') }}</span>
+                    <span class="stat-icon"><x-admin.icon name="tag" :size="17" /></span>
+                </span>
+                <strong class="stat-value">{{ number_format($stats['sold']) }}</strong>
+            </div>
+            <div class="stat-card tone-neutral">
+                <span class="stat-top">
+                    <span class="stat-label">{{ __('admin.dashboard.expired') }}</span>
+                    <span class="stat-icon"><x-admin.icon name="history" :size="17" /></span>
+                </span>
+                <strong class="stat-value">{{ number_format($stats['expired']) }}</strong>
+            </div>
+            <div class="stat-card tone-accent">
+                <span class="stat-top">
+                    <span class="stat-label">مستخدمون جدد (7 أيام)</span>
+                    <span class="stat-icon"><x-admin.icon name="users" :size="17" /></span>
+                </span>
+                <strong class="stat-value">{{ number_format($stats['users_new_7']) }}</strong>
+            </div>
+            <div class="stat-card tone-accent">
+                <span class="stat-top">
+                    <span class="stat-label">مستخدمون جدد (30 يوم)</span>
+                    <span class="stat-icon"><x-admin.icon name="user" :size="17" /></span>
+                </span>
+                <strong class="stat-value">{{ number_format($stats['users_new_30']) }}</strong>
+            </div>
+            <div class="stat-card tone-info">
+                <span class="stat-top">
+                    <span class="stat-label">صور قيد المعالجة</span>
+                    <span class="stat-icon"><x-admin.icon name="image" :size="17" /></span>
+                </span>
+                <strong class="stat-value">{{ number_format($stats['images_processing']) }}</strong>
+                <span class="stat-hint">فشل: {{ number_format($stats['images_failed']) }}</span>
+            </div>
+            @if($stats['imports_running'] > 0)
+                <div class="stat-card tone-purple">
+                    <span class="stat-top">
+                        <span class="stat-label">عمليات استيراد قيد التنفيذ</span>
+                        <span class="stat-icon"><x-admin.icon name="upload" :size="17" /></span>
+                    </span>
+                    <strong class="stat-value">{{ number_format($stats['imports_running']) }}</strong>
+                </div>
+            @endif
+        </div>
+    </div>
+
     <section class="panel">
         <header class="panel-head">
-            <h2>آخر النشاطات</h2>
+            <div class="panel-head-main">
+                <h2>آخر النشاطات</h2>
+                <p class="panel-sub">أحدث انتقالات الحالة التي تمت على الإعلانات.</p>
+            </div>
+            <div class="panel-head-actions">
+                <a href="{{ route('admin.listings.index') }}" class="btn btn-ghost btn-small">
+                    <span>كل الإعلانات</span>
+                    <x-admin.icon name="chevron-left" :size="15" />
+                </a>
+            </div>
         </header>
         <div class="table-wrap">
             <table class="table">
@@ -71,11 +181,11 @@
                     <tr>
                         <td>
                             @if($activity->listing)
-                                <a class="link" href="{{ route('admin.listings.show', $activity->listing->public_id) }}">
+                                <a class="cell-title" href="{{ route('admin.listings.show', $activity->listing->public_id) }}">
                                     {{ \Illuminate\Support\Str::limit($activity->listing->title ?? $activity->listing->public_id, 40) }}
                                 </a>
                             @else
-                                —
+                                <span class="muted">—</span>
                             @endif
                         </td>
                         <td>{{ $activity->from_status?->label() ?? '—' }}</td>
@@ -85,7 +195,14 @@
                         <td class="nowrap" dir="ltr">{{ $activity->created_at?->format('Y-m-d H:i') }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="empty">لا توجد نشاطات بعد.</td></tr>
+                    <tr>
+                        <td colspan="6" class="empty">
+                            <div class="empty-state">
+                                <span class="empty-icon"><x-admin.icon name="activity" :size="22" /></span>
+                                <strong>لا توجد نشاطات بعد.</strong>
+                            </div>
+                        </td>
+                    </tr>
                 @endforelse
                 </tbody>
             </table>
@@ -95,7 +212,10 @@
     @if($recentEvents->isNotEmpty())
         <section class="panel">
             <header class="panel-head">
-                <h2>أحدث أحداث التحليلات</h2>
+                <div class="panel-head-main">
+                    <h2>أحدث أحداث التحليلات</h2>
+                    <p class="panel-sub">آخر الأحداث المسجلة من المستخدمين والمنصة.</p>
+                </div>
             </header>
             <div class="table-wrap">
                 <table class="table">
@@ -110,7 +230,7 @@
                     <tbody>
                     @foreach($recentEvents as $event)
                         <tr>
-                            <td>{{ $event->event_name }}</td>
+                            <td><span class="badge badge-info badge-plain">{{ $event->event_name }}</span></td>
                             <td>{{ $event->listing_id ?? '—' }}</td>
                             <td>{{ $event->user_id ?? '—' }}</td>
                             <td class="nowrap" dir="ltr">{{ $event->occurred_at?->format('Y-m-d H:i') }}</td>
