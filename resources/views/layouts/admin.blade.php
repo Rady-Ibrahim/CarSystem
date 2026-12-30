@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#0a0f1c">
     <title>@yield('title', 'لوحة التحكم') — سوق السيارات</title>
-    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/admin.css').'?v='.filemtime(public_path('css/admin.css')) }}">
     <script src="{{ asset('js/admin.js') }}"></script>
 </head>
 <body class="admin-body">

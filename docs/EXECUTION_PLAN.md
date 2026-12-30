@@ -1162,7 +1162,7 @@ Seed: `spare_parts_enabled = false`. `FeatureFlagService::enabled($key)` fail-cl
 2. فحوصات مبكرة:
    - الإعلان غير `deleted`؛ العدد الحالي (غير المحذوف) < 15 → وإلا 422 `IMAGE_LIMIT_EXCEEDED` (مع `lockForUpdate` على الإعلان لتجنب race).
    - `UploadedFile::isValid()`، الحجم ≤ 10MB (10240KB) → 413/422 `IMAGE_TOO_LARGE` (لا نعتمد على امتداد الملف).
-   - **MIME الحقيقي** عبر `finfo` (و`getimagesize`/فك ترميز فعلي): يُسمح فقط `image/jpeg`, `image/png`, `image/webp` (raster)؛ رفض GIF/SVG/HEIC/PDF/تنفيذيات → 415 `IMAGE_INVALID_TYPE` (HEIC قرار مفتوح OD-08).
+   - **MIME الحقيقي** عبر `finfo` (و`getimagesize`/فك ترميز فعلي): يُسمح فقط `image/jpeg`, `image/png`, `image/webp` (raster)؛ رفض GIF/SVG/HEIC/PDF/تنفيذيات → 415 `IMAGE_INVALID_TYPE` (HEIC فجوة BRD محتملة، OD-08، حتى مراجعة النص الأصلي).
    - أبعاد قصوى 8000×8000 وحد بكسلات 40MP → رفض مبكر بـ 422 (منع decompression bombs) + سياسة ImageMagick `policy.xml`.
 3. حفظ مؤقت على private disk (`s3` bucket خاص أو path `tmp/listings/{listing_ulid}/{uuid}`)، إنشاء صف `listing_images` بـ `processing_status=pending`, `sort_order` التالي، `is_primary=0`, `content_version` لا يزال دون تغيير حتى تصبح الصورة ready (أو يُحسب التغيير عند الإضافة الفعلية — نعتبر الإضافة reviewable من لحظة إنشاء الصف إن كان posted; الصورة pending لا تُرسل للعام).
 4. `dispatch(ProcessListingImageJob::class)->onQueue('media')` بعد commit.
@@ -1451,7 +1451,7 @@ Seed: `spare_parts_enabled = false`. `FeatureFlagService::enabled($key)` fail-cl
 | OD-05 | مدة نشر الإعلان وآلية التجديد | 30 يوماً (`listing_ttl_days`)، التجديد يعيد إلى `pending` للمراجعة | 1أ |
 | OD-06 | تذكير انتهاء الصلاحية | Push+In-App قبل 3 أيام (يومياً 09:00) | 1ب |
 | OD-07 | SMS الرفض: افتراضي مفعّل/معطّل، وإمكانية Opt-out | مفعّل عند توفر مزود (`sms_rejection_enabled`)، للمستخدمين النشطين؛ Opt-out مستقبلاً | 1ب |
-| OD-08 | دعم HEIC/صور أخرى | رفض HEIC/GIF/SVG في المرحلة 1 (JPEG/PNG/WebP فقط)؛ مراجعة بعد الإطلاق | 1أ |
+| OD-08 | دعم HEIC/صور أخرى (FR-6.2) | رفض HEIC/GIF/SVG في المرحلة 1 (JPEG/PNG/WebP فقط)؛ فجوة BRD محتملة مؤقتة حتى مراجعة النص الأصلي | 1أ |
 | OD-09 | هل اللوحة/VIN إلزاميتان؟ | اختياريتان في نموذج الإعلان، مشفّرتين، لا تُعادان للجوال | 1أ |
 | OD-10 | إشعار البائع عند كشف الرقم | لا إشعار فوري (تحليلات فقط)؛ إشعار مجمّع لاحقاً | 1ب |
 | OD-11 | حد حجم/صفوف CSV | 10MB / 50,000 صف لكل ملف | 1هـ |
@@ -1467,6 +1467,7 @@ Seed: `spare_parts_enabled = false`. `FeatureFlagService::enabled($key)` fail-cl
 | OD-21 | آلية إعادة نشر الإعلان المباع | لا رجوع `sold→published`؛ إعادة النشر = إنشاء إعلان جديد (Clone مسودة اختياري لاحقاً) | 1أ |
 | OD-22 | سياسة الاحتفاظ ببيانات/صور المحذوف | Soft delete + تنظيف ملفات الصور بعد 7 أيام؛ تصفية نهائية إدارية بعد 90 يوماً (اختياري) | 1هـ |
 | OD-23 | إشعار المُبلّغ بنتيجة البلاغ | اختياري في 1ب (In-App فقط) | 1ب |
+| OD-24 | الإبلاغ للزائر بدون حساب (FR-11.2) | غير مدعوم في المرحلة 1؛ يتطلب Bearer token ويعيد 401 للزائر. فجوة BRD محتملة مؤقتة حتى مراجعة النص الأصلي | 1ب |
 
 ### 6.8 المخاطر وتخفيفها
 

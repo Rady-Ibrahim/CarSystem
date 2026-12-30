@@ -499,7 +499,7 @@ paths:
         - bearerAuth: []
       description: |
         Only `published` listings that are not expired are returned.
-        Unknown query parameters are rejected with 422 `VALIDATION_FAILED` and `fields.filter`.
+        Unknown query parameters are rejected with 422 `UNKNOWN_FILTER` and `fields.filter`.
         When authenticated, `is_favourited` reflects the viewer's favourites.
       parameters:
         - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: 'Full-text search (Arabic/English); normalized, minimum 2 chars. Short queries return 422 SEARCH_QUERY_TOO_SHORT.' }
@@ -542,9 +542,9 @@ paths:
                 unknownFilter:
                   value:
                     error:
-                      code: VALIDATION_FAILED
-                      message: البيانات المدخلة غير صحيحة.
-                      internal_code: E-VAL-422
+                      code: UNKNOWN_FILTER
+                      message: معامل بحث غير معروف.
+                      internal_code: E-SRCH-422-FILTER
                       fields:
                         filter: ['عامل تصفية غير معروف: foo']
                       request_id: 01JEXAMPLEREQUESTID0000000
@@ -708,6 +708,7 @@ paths:
       summary: Report a published listing
       security: [{ bearerAuth: [] }]
       description: |
+        Phase 1 requires an authenticated account; guest reporting is not supported (401). This is a provisional constraint and potential FR-11.2 gap pending review of the source BRD v1.0.
         One open/all report per user per listing (`REPORT_DUPLICATE`, 409). Daily limit `report_daily_limit` (default 10) returns 429 `REPORT_RATE_LIMITED`.
         When open reports reach `report_auto_hide_threshold` (default 3), the listing is auto-suspended and its owner is notified.
       parameters:
@@ -1042,7 +1043,8 @@ paths:
       summary: Upload an image to a listing
       security: [{ bearerAuth: [] }]
       description: |
-        Accepts JPEG, PNG, or WebP up to `image_max_mb` (default 10MB). Processing is asynchronous: the response is 202 with `processing_status: pending`.
+        Accepts JPEG, PNG, or WebP up to `image_max_mb` (default 10MB); HEIC is rejected with 415 `IMAGE_INVALID_TYPE` in Phase 1. This is a provisional constraint and potential FR-6.2 gap pending review of the source BRD v1.0.
+        Processing is asynchronous: the response is 202 with `processing_status: pending`.
         Uploading/reordering/setting primary/deleting images on a `published` listing re-opens it for review.
         The maximum number of images per listing is `images_max` (default 15).
       parameters:
@@ -1095,7 +1097,7 @@ paths:
                   internal_code: E-MEDIA-413
                   request_id: 01JEXAMPLEREQUESTID0000000
         '415':
-          description: Unsupported image type
+          description: Unsupported image type, including HEIC
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }

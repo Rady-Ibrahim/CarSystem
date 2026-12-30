@@ -6,6 +6,7 @@ use App\Domain\Auth\Enums\OtpPurpose;
 use App\Domain\Auth\Models\OtpCode;
 use App\Domain\Auth\Models\User;
 use App\Domain\Auth\Services\PhoneNormalizer;
+use App\Domain\Auth\Services\SmsSender;
 use App\Domain\Listings\Enums\ListingStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\BuildsListings;
@@ -81,6 +82,41 @@ class ApiAuthTest extends TestCase
             ->assertStatus(429)
             ->assertJsonPath('error.code', 'OTP_RATE_LIMITED')
             ->assertHeader('Retry-After');
+    }
+
+    public function test_failed_otp_delivery_removes_the_pending_code_and_allows_retry(): void
+    {
+        $phone = '01001234567';
+        $this->app->instance(SmsSender::class, new class implements SmsSender
+        {
+            public function send(string $phone, string $message): void
+            {
+                throw new \RuntimeException('Simulated SMS provider failure.');
+            }
+        });
+
+        $this->postJson('/api/v1/auth/otp/request', ['phone' => $phone])
+            ->assertStatus(500)
+            ->assertJsonPath('error.code', 'SERVER_ERROR')
+            ->assertJsonStructure(['error' => ['request_id']]);
+
+        $this->assertDatabaseMissing('otp_codes', [
+            'phone' => PhoneNormalizer::normalize($phone),
+            'purpose' => OtpPurpose::Login->value,
+        ]);
+
+        $this->app->instance(SmsSender::class, new class implements SmsSender
+        {
+            public function send(string $phone, string $message): void {}
+        });
+
+        $this->postJson('/api/v1/auth/otp/request', ['phone' => $phone])
+            ->assertOk();
+
+        $this->assertDatabaseHas('otp_codes', [
+            'phone' => PhoneNormalizer::normalize($phone),
+            'purpose' => OtpPurpose::Login->value,
+        ]);
     }
 
     public function test_otp_verify_creates_user_and_returns_token(): void

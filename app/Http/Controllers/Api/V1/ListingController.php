@@ -42,7 +42,9 @@ class ListingController extends Controller
         $unknown = array_diff(array_keys($query), $allowed);
 
         if ($unknown !== []) {
-            throw DomainException::validation(['filter' => ['عامل تصفية غير معروف: '.implode(', ', $unknown)]]);
+            throw new DomainException(ErrorCode::UNKNOWN_FILTER, [
+                'filter' => ['عامل تصفية غير معروف: '.implode(', ', $unknown)],
+            ]);
         }
 
         $validator = Validator::make($query, [

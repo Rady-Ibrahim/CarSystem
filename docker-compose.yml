@@ -9,6 +9,9 @@ services:
     working_dir: /var/www/html
     env_file:
       - .env
+    environment:
+      QUEUE_CONNECTION: redis
+      CACHE_STORE: redis
     volumes:
       - .:/var/www/html
       - carsystem_vendor:/var/www/html/vendor
@@ -67,7 +70,10 @@ services:
     working_dir: /var/www/html
     env_file:
       - .env
-    command: php -d memory_limit=512M artisan queue:work redis --queue=media,notifications,default --tries=3 --backoff=10 --sleep=2
+    environment:
+      QUEUE_CONNECTION: redis
+      CACHE_STORE: redis
+    command: ["php", "-d", "memory_limit=512M", "artisan", "queue:work", "redis", "--queue=media,notifications,default", "--tries=3", "--backoff=10", "--sleep=2"]
     volumes:
       - .:/var/www/html
       - carsystem_vendor:/var/www/html/vendor
@@ -89,7 +95,10 @@ services:
     working_dir: /var/www/html
     env_file:
       - .env
-    command: php artisan schedule:work
+    environment:
+      QUEUE_CONNECTION: redis
+      CACHE_STORE: redis
+    command: ["php", "artisan", "schedule:work"]
     volumes:
       - .:/var/www/html
       - carsystem_vendor:/var/www/html/vendor
@@ -136,7 +145,10 @@ services:
       retries: 15
       start_period: 30s
     networks:
-      - carsystem_net
+      carsystem_net:
+        aliases:
+          - laravel_mysql
+          - mysql
 
 volumes:
   carsystem_vendor:

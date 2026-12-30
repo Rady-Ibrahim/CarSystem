@@ -151,6 +151,91 @@
         </div>
     </div>
 
+    <div class="section-stack">
+        <div class="section-header">
+            <h2>الرسوم البيانية</h2>
+            <span class="muted">نشاط الإعلانات آخر 7 أيام وتوزيع الحالات الحالية</span>
+        </div>
+        <div class="chart-grid">
+            <section class="panel chart-panel">
+                <header class="panel-head">
+                    <div class="panel-head-main">
+                        <h2>نشاط الإعلانات</h2>
+                        <p class="panel-sub">عدد انتقالات حالة الإعلان لكل يوم.</p>
+                    </div>
+                </header>
+                @php
+                    $maxActivity = max(1, (int) collect($activityChart)->max('count'));
+                    $activityPoints = collect($activityChart)->values()->map(function (array $item, int $index) use ($maxActivity): array {
+                        return [
+                            'x' => 48 + ($index * 84),
+                            'y' => 170 - ((int) $item['count'] / $maxActivity * 120),
+                            'count' => (int) $item['count'],
+                            'label' => $item['label'],
+                        ];
+                    });
+                    $polyline = $activityPoints->map(fn (array $point) => $point['x'].','.$point['y'])->implode(' ');
+                @endphp
+                <div class="chart-wrap">
+                    <svg id="activity-chart" viewBox="0 0 620 220" role="img" aria-label="نشاط الإعلانات آخر 7 أيام">
+                        @for($i = 0; $i <= 4; $i++)
+                            <line x1="48" y1="{{ 50 + ($i * 30) }}" x2="572" y2="{{ 50 + ($i * 30) }}" class="chart-grid-line"/>
+                        @endfor
+                        <polyline points="{{ $polyline }}" fill="none" class="chart-line"/>
+                        @foreach($activityPoints as $point)
+                            <circle cx="{{ $point['x'] }}" cy="{{ $point['y'] }}" r="5" class="chart-point"/>
+                            <text x="{{ $point['x'] }}" y="{{ $point['y'] - 10 }}" text-anchor="middle" class="chart-value">{{ $point['count'] }}</text>
+                            <text x="{{ $point['x'] }}" y="198" text-anchor="middle" class="chart-label">{{ $point['label'] }}</text>
+                        @endforeach
+                    </svg>
+                </div>
+            </section>
+
+            <section class="panel chart-panel">
+                <header class="panel-head">
+                    <div class="panel-head-main">
+                        <h2>توزيع حالات الإعلانات</h2>
+                        <p class="panel-sub">الحالات الحالية لجميع الإعلانات.</p>
+                    </div>
+                </header>
+                @php
+                    $statusTotal = (int) collect($statusDistribution)->sum('value');
+                    $circumference = 2 * pi() * 70;
+                    $offset = 0;
+                @endphp
+                <div class="chart-wrap chart-donut-wrap">
+                    <svg id="status-chart" viewBox="0 0 230 230" role="img" aria-label="توزيع حالات الإعلانات">
+                        <circle cx="115" cy="115" r="70" fill="none" stroke="currentColor" stroke-width="24" class="chart-donut-track"/>
+                        @foreach($statusDistribution as $status)
+                            @php
+                                $segment = $statusTotal > 0 ? ($status['value'] / $statusTotal) * $circumference : 0;
+                                $dashOffset = -$offset;
+                                $offset += $segment;
+                            @endphp
+                            @if($segment > 0)
+                                <circle cx="115" cy="115" r="70" fill="none" stroke="{{ $status['color'] }}" stroke-width="24"
+                                        stroke-dasharray="{{ $segment }} {{ $circumference - $segment }}"
+                                        stroke-dashoffset="{{ $dashOffset }}"
+                                        transform="rotate(-90 115 115)" class="chart-donut-segment"/>
+                            @endif
+                        @endforeach
+                        <text x="115" y="108" text-anchor="middle" class="chart-donut-value">{{ number_format($statusTotal) }}</text>
+                        <text x="115" y="132" text-anchor="middle" class="chart-donut-label">إعلان</text>
+                    </svg>
+                    <div class="chart-legend">
+                        @foreach($statusDistribution as $status)
+                            <div class="chart-legend-item">
+                                <span class="chart-legend-dot" style="background: {{ $status['color'] }};"></span>
+                                <span>{{ $status['label'] }}</span>
+                                <strong>{{ number_format($status['value']) }}</strong>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
     <section class="panel">
         <header class="panel-head">
             <div class="panel-head-main">
@@ -230,7 +315,7 @@
                     <tbody>
                     @foreach($recentEvents as $event)
                         <tr>
-                            <td><span class="badge badge-info badge-plain">{{ $event->event_name }}</span></td>
+                            <td><span class="badge badge-info badge-plain">{{ $event->label() }}</span></td>
                             <td>{{ $event->listing_id ?? '—' }}</td>
                             <td>{{ $event->user_id ?? '—' }}</td>
                             <td class="nowrap" dir="ltr">{{ $event->occurred_at?->format('Y-m-d H:i') }}</td>

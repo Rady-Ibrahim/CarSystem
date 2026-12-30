@@ -3,6 +3,7 @@
 namespace App\Domain\Auth\Services;
 
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 class LogSmsSender implements SmsSender
 {
@@ -11,11 +12,9 @@ class LogSmsSender implements SmsSender
         $masked = substr($phone, 0, 5).'****'.substr($phone, -2);
 
         if (app()->isProduction()) {
-            Log::warning('[SMS-LOG] Not configured in production', ['to' => $masked]);
-
-            return;
+            throw new RuntimeException('The log SMS driver cannot deliver messages in production.');
         }
 
-        Log::info('[SMS-DEV] '.$message, ['to' => $masked]);
+        Log::info('[SMS-DEV] SMS queued', ['to' => $masked]);
     }
 }

@@ -43,7 +43,7 @@ class OtpService
             ? $this->limit('delete_otp_ttl_seconds', (int) config('otp.delete_ttl_seconds', (int) config('otp.ttl_seconds', 300)))
             : $this->limit('otp_ttl_seconds', (int) config('otp.ttl_seconds', 300));
 
-        DB::transaction(function () use ($phone, $purpose, $now, $cooldown, $hourly, $daily, $ipHourly, $ipHash, $codeHash, $ttl): void {
+        $otpCode = DB::transaction(function () use ($phone, $purpose, $now, $cooldown, $hourly, $daily, $ipHourly, $ipHash, $codeHash, $ttl): OtpCode {
             $latest = OtpCode::query()
                 ->where('phone', $phone)
                 ->where('purpose', $purpose->value)
@@ -117,7 +117,7 @@ class OtpService
                 ->whereNull('consumed_at')
                 ->update(['consumed_at' => $now]);
 
-            OtpCode::query()->create([
+            return OtpCode::query()->create([
                 'phone' => $phone,
                 'purpose' => $purpose,
                 'code_hash' => $codeHash,
@@ -131,7 +131,19 @@ class OtpService
             ? "رمز تأكيد حذف حسابك في CarSystem هو: {$code}. صالح لمدة ".(int) ceil($ttl / 60).' دقائق.'
             : "رمز التحقق الخاص بك في CarSystem هو: {$code}. صالح لمدة ".(int) ceil($ttl / 60).' دقائق.';
 
-        $this->sms->send($phone, $message);
+        try {
+            $this->sms->send($phone, $message);
+        } catch (\Throwable $e) {
+            try {
+                DB::transaction(fn (): int => OtpCode::query()
+                    ->whereKey($otpCode->getKey())
+                    ->delete());
+            } catch (\Throwable $cleanupError) {
+                throw new \RuntimeException('OTP delivery failed and pending code cleanup failed.', 0, $cleanupError);
+            }
+
+            throw $e;
+        }
 
         if (config('otp.log_codes') && ! app()->isProduction()) {
             Log::debug('[OTP-DEV] code generated', ['purpose' => $purpose->value, 'code' => $code]);

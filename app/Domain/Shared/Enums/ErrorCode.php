@@ -14,6 +14,7 @@ enum ErrorCode: string
     case OTP_EXPIRED = 'OTP_EXPIRED';
     case OTP_ATTEMPTS_EXCEEDED = 'OTP_ATTEMPTS_EXCEEDED';
     case SEARCH_QUERY_TOO_SHORT = 'SEARCH_QUERY_TOO_SHORT';
+    case UNKNOWN_FILTER = 'UNKNOWN_FILTER';
     case LISTING_NOT_FOUND = 'LISTING_NOT_FOUND';
     case LISTING_NOT_OWNED = 'LISTING_NOT_OWNED';
     case INVALID_STATUS_TRANSITION = 'INVALID_STATUS_TRANSITION';
@@ -46,6 +47,7 @@ enum ErrorCode: string
             self::OTP_EXPIRED,
             self::OTP_ATTEMPTS_EXCEEDED,
             self::SEARCH_QUERY_TOO_SHORT,
+            self::UNKNOWN_FILTER,
             self::IMAGES_MIN_REQUIRED,
             self::IMAGE_LIMIT_EXCEEDED => 422,
             default => 500,
@@ -65,6 +67,7 @@ enum ErrorCode: string
             self::OTP_EXPIRED => 'E-OTP-423',
             self::OTP_ATTEMPTS_EXCEEDED => 'E-OTP-424',
             self::SEARCH_QUERY_TOO_SHORT => 'E-SRCH-422',
+            self::UNKNOWN_FILTER => 'E-SRCH-422-FILTER',
             self::LISTING_NOT_FOUND => 'E-LIST-404',
             self::LISTING_NOT_OWNED => 'E-LIST-403',
             self::INVALID_STATUS_TRANSITION => 'E-LIST-409',

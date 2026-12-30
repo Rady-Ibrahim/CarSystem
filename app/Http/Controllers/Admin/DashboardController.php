@@ -43,10 +43,37 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
+        $activityRows = DB::table('listing_status_history')
+            ->selectRaw('DATE(created_at) as activity_date, COUNT(*) as activity_count')
+            ->where('created_at', '>=', now()->subDays(6)->startOfDay())
+            ->groupBy('activity_date')
+            ->pluck('activity_count', 'activity_date');
+
+        $activityChart = collect(range(6, 0))->map(function (int $daysAgo) use ($activityRows): array {
+            $day = now()->subDays($daysAgo);
+            $date = $day->toDateString();
+
+            return [
+                'date' => $date,
+                'label' => $day->translatedFormat('D'),
+                'count' => (int) ($activityRows[$date] ?? 0),
+            ];
+        })->all();
+
+        $statusDistribution = [
+            ['label' => 'بانتظار المراجعة', 'value' => $stats['pending'], 'color' => '#f59e0b'],
+            ['label' => 'منشور', 'value' => $stats['published'], 'color' => '#22c55e'],
+            ['label' => 'مباع', 'value' => $stats['sold'], 'color' => '#3b82f6'],
+            ['label' => 'معلق', 'value' => $stats['suspended'], 'color' => '#8b5cf6'],
+            ['label' => 'منتهي', 'value' => $stats['expired'], 'color' => '#64748b'],
+        ];
+
         return view('admin.dashboard', [
             'stats' => $stats,
             'activities' => $activities,
             'recentEvents' => $recentEvents,
+            'activityChart' => $activityChart,
+            'statusDistribution' => $statusDistribution,
         ]);
     }
 }

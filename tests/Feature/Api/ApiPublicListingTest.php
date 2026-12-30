@@ -43,10 +43,13 @@ class ApiPublicListingTest extends TestCase
 
     public function test_feed_rejects_unknown_filter_and_too_short_search(): void
     {
-        $this->getJson('/api/v1/listings?unknown=1')
+        $this->withHeader('Accept', 'text/html')
+            ->get('/api/v1/listings?unknown=1')
             ->assertStatus(422)
-            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
-            ->assertJsonStructure(['error' => ['fields' => ['filter']]]);
+            ->assertHeader('Content-Type', 'application/json')
+            ->assertHeader('X-Request-Id')
+            ->assertJsonPath('error.code', 'UNKNOWN_FILTER')
+            ->assertJsonStructure(['error' => ['fields' => ['filter'], 'request_id']]);
 
         $this->getJson('/api/v1/listings?q=a')
             ->assertStatus(422)

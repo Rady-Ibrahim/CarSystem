@@ -32,9 +32,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands()
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(ForceJson::class);
         $middleware->append(RequestId::class);
         $middleware->append(SecurityHeaders::class);
-        $middleware->api(prepend: [ForceJson::class]);
         $middleware->redirectGuestsTo(fn () => route('admin.login'));
 
         $middleware->alias([
@@ -44,12 +44,14 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $isApiRequest = static fn (Request $request): bool => $request->is('api/*');
+
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+            fn (Request $request) => $isApiRequest($request) || $request->expectsJson(),
         );
 
-        $exceptions->render(function (DomainException $e, Request $request) {
-            if (! $request->is('api/*')) {
+        $exceptions->render(function (DomainException $e, Request $request) use ($isApiRequest) {
+            if (! $isApiRequest($request)) {
                 return null;
             }
 
@@ -62,8 +64,8 @@ return Application::configure(basePath: dirname(__DIR__))
             );
         });
 
-        $exceptions->render(function (ValidationException $e, Request $request) {
-            if (! $request->is('api/*')) {
+        $exceptions->render(function (ValidationException $e, Request $request) use ($isApiRequest) {
+            if (! $isApiRequest($request)) {
                 return null;
             }
 
@@ -73,24 +75,24 @@ return Application::configure(basePath: dirname(__DIR__))
             );
         });
 
-        $exceptions->render(function (AuthenticationException $e, Request $request) {
-            if (! $request->is('api/*')) {
+        $exceptions->render(function (AuthenticationException $e, Request $request) use ($isApiRequest) {
+            if (! $isApiRequest($request)) {
                 return null;
             }
 
             return ApiResponse::error(ErrorCode::AUTH_REQUIRED);
         });
 
-        $exceptions->render(function (AuthorizationException $e, Request $request) {
-            if (! $request->is('api/*')) {
+        $exceptions->render(function (AuthorizationException $e, Request $request) use ($isApiRequest) {
+            if (! $isApiRequest($request)) {
                 return null;
             }
 
             return ApiResponse::error(ErrorCode::FORBIDDEN);
         });
 
-        $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
-            if (! $request->is('api/*')) {
+        $exceptions->render(function (ThrottleRequestsException $e, Request $request) use ($isApiRequest) {
+            if (! $isApiRequest($request)) {
                 return null;
             }
 
@@ -104,34 +106,44 @@ return Application::configure(basePath: dirname(__DIR__))
             );
         });
 
-        $exceptions->render(function (MethodNotAllowedHttpException $e, Request $request) {
-            if (! $request->is('api/*')) {
+        $exceptions->render(function (MethodNotAllowedHttpException $e, Request $request) use ($isApiRequest) {
+            if (! $isApiRequest($request)) {
                 return null;
             }
 
             return ApiResponse::error(ErrorCode::METHOD_NOT_ALLOWED);
         });
 
-        $exceptions->render(function (ModelNotFoundException|NotFoundHttpException $e, Request $request) {
-            if (! $request->is('api/*')) {
+        $exceptions->render(function (ModelNotFoundException|NotFoundHttpException $e, Request $request) use ($isApiRequest) {
+            if (! $isApiRequest($request)) {
                 return null;
             }
 
             return ApiResponse::error(ErrorCode::NOT_FOUND);
         });
 
-        $exceptions->render(function (Throwable $e, Request $request) {
-            if (! $request->is('api/*')) {
+        $exceptions->render(function (Throwable $e, Request $request) use ($isApiRequest) {
+            if (! $isApiRequest($request)) {
                 return null;
             }
 
-            Log::error('Unhandled API exception', [
-                'exception' => $e::class,
-                'message' => $e->getMessage(),
-                'request_id' => $request->attributes->get('request_id'),
-                'path' => $request->path(),
-                'method' => $request->method(),
-            ]);
+            $requestId = $request->attributes->get('request_id', 'unknown');
+
+            try {
+                Log::error('Unhandled API exception', [
+                    'exception' => $e::class,
+                    'request_id' => $requestId,
+                    'path' => $request->path(),
+                    'method' => $request->method(),
+                ]);
+            } catch (Throwable $loggingError) {
+                error_log(sprintf(
+                    'API exception logging failed: request_id=%s exception=%s logger_exception=%s',
+                    $requestId,
+                    $e::class,
+                    $loggingError::class,
+                ));
+            }
 
             return ApiResponse::error(ErrorCode::SERVER_ERROR);
         });
